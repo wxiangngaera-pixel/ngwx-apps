@@ -284,7 +284,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261130-1050a';
+const NOVA_BUILD = 'b20261130-1105a';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -1061,7 +1061,11 @@ async function previewFromDraft(text, shown) {
   if (text && !shown) meSay(text);
   try {
     const q = JSON.parse((await brainCall({ mode: 'tool', name: 'aera_query', args: { source: 'coll:nova_drafts', order_by: 'at', desc: true, limit: 1 } })).output);
-    const row = (q.rows || [])[0], d = row && row.d;
+    const row = (q.rows || [])[0];
+    /* a big Draft comes back cut short, so it's put together from its small fields ( meta + one plan list per day ) */
+    let d = row && row.d && typeof row.d === 'object' ? row.d : null;
+    if (row && (!d || !Array.isArray(d.pl))) { const pl = []; Object.keys(row).filter((k) => /^pl_\d+$/.test(k)).sort((a, b) => +a.slice(3) - +b.slice(3)).forEach((k) => (Array.isArray(row[k]) ? row[k] : []).forEach((x) => pl.push([+k.slice(3), x])));
+      d = pl.length ? { ...(row.meta && typeof row.meta === 'object' ? row.meta : {}), name: row.name, email: row.email, pl } : null; }
     if (!d || !Array.isArray(d.pl) || !d.pl.length || Date.now() - Date.parse(row.at || 0) > 24 * 3600e3) { novaSay('Boss, I don’t have a Meal Plan from today to preview. Build one and I’ll show it to you.'); return; }
     const R = JSON.parse((await brainCall({ mode: 'tool', name: 'aera_recipes', args: {} })).output), by = {}; (R.recipes || []).forEach((r) => { by[r.code] = r; });
     const n = {}, meals = d.pl.map(([day, str]) => { n[day] = (n[day] || 0) + 1;
