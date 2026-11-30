@@ -284,7 +284,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261130-1120a';
+const NOVA_BUILD = 'b20261130-1550a';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -527,7 +527,7 @@ function moreButton() {
   $('log').prepend(b);
 }
 // Speech-to-text sometimes "hears" its own hint text when there is silence or echo. Those lines were never said by Boss.
-const FAKE_HEARD = /帮我\s*WhatsApp\s*我的\s*PA\s*[,，]\s*明天有几个\s*AERA|明天有几个\s*AERA\s*order.*(HAUS ON 15|Ukay Spring|Alam Impian).*(HAUS ON 15|Ukay Spring|Alam Impian)|A Malaysian (boss|speaker)|Names:\s*AERA|mixing English, Mandarin|often mixed\. Simplified Chinese|^\s*(英文、中文和马来语|AERA[,，、]\s*Nova[,，、]\s*HAUS ON 15)/i;
+const FAKE_HEARD = /帮我\s*WhatsApp\s*我的\s*PA\s*[,，]\s*明天有几个\s*AERA|明天有几个\s*AERA\s*order.*(HAUS ON 15|Ukay Spring|Alam Impian).*(HAUS ON 15|Ukay Spring|Alam Impian)|A Malaysian (boss|speaker)|Names:\s*AERA|mixing English, Mandarin|often mixed\. Simplified Chinese|^\s*(英文、中文和马来语|AERA[,，、]\s*Nova[,，、]\s*HAUS ON 15)|英文[、,，]\s*中文.{0,3}马来(西亚)?(语|文)|经常混合使用|簡體中文字符|简体中文字符|sering bercampur|AERA[,，、]\s*Nova[,，、]\s*HAUS ON 15[,，、]\s*Ukay Spring/i;
 function fakeHeard(t) { return FAKE_HEARD.test(String(t || '')); }
 async function loadHistory() {
   if (historyLoaded) return;
@@ -658,11 +658,13 @@ async function streamBrain(body, on) {
 }
 
 async function runBrain(body, typed) {
-  let bubble = null, said = '', heard = typed || '', final = null, ignored = false, macTaken = false, prevTaken = false, subTaken = false;
+  let bubble = null, said = '', heard = typed || '', final = null, ignored = false, macTaken = false, prevTaken = false, subTaken = false, fake = false;
   if (OF && !live) body.form = ofContext();
   try {
     await streamBrain(body, (ev) => {
       if (ev.t !== 'say') dbg('brain ' + ev.t + (ev.error ? ' ' + ev.error : ''));
+      if (fake) return; // 30th Nov 2026 : the transcriber repeated its own hint : nothing Nova says or does for it is shown, spoken or saved
+      if (ev.t === 'heard' && fakeHeard(ev.heard)) { fake = true; dbg('dropped fake heard'); return; }
       if (ev.t === 'heard') { heard = ev.heard; addMsg('me', ev.heard); if (!pendingFile && OF && OF.plan && OF.savedAs && SUBMIT_WORDS.test(heard)) subTaken = true; else if (!pendingFile && previewWanted(heard)) prevTaken = true; else if (!pendingFile && (MAC_WORDS.test(heard) || macOn())) macTaken = true; }
       else if (macTaken || prevTaken || subTaken) { /* the Mac Helper / the preview answers this one */ }
       else if (ev.t === 'say') {
@@ -681,6 +683,7 @@ async function runBrain(body, typed) {
     if (talk) talkEnd();
     throw err;
   }
+  if (fake) { if (talk) talkEnd(); return 'ignored'; }
   if (ignored) return 'ignored';
   if (subTaken) { talkEnd(); if (!reopenedSubmit(heard, true)) ask(heard); return 'ok'; }
   if (prevTaken) { talkEnd(); previewShow(heard, true); return 'ok'; }
