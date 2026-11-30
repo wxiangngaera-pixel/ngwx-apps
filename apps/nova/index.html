@@ -284,7 +284,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261130-1550a';
+const NOVA_BUILD = 'b20261130-1905a';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -1215,7 +1215,8 @@ async function liveTool(me, name, args) {
   const j = await brainCall({ mode: 'tool', name, args, loc: ['where_am_i', 'distance_to', 'save_place'].includes(name) ? await locForQuestion() : null });
   return j.output;
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && live) liveStop(); });
+// 30th Nov 2026 : on the Mac a Live call keeps going when Nova is behind another window ( it used to hang up ). iPhone stops its mic anyway, so it still ends there.
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && live) { if (DEV === 'mac') dbg('live kept (Nova in background)'); else liveStop('Live call ended (Nova closed)'); } });
 
 
 // ---------- Link Boss's own WhatsApp (013-610 0205) to Nova, by QR ----------
