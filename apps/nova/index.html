@@ -284,7 +284,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261130-1105a';
+const NOVA_BUILD = 'b20261130-1120a';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -658,13 +658,13 @@ async function streamBrain(body, on) {
 }
 
 async function runBrain(body, typed) {
-  let bubble = null, said = '', heard = typed || '', final = null, ignored = false, macTaken = false, prevTaken = false;
+  let bubble = null, said = '', heard = typed || '', final = null, ignored = false, macTaken = false, prevTaken = false, subTaken = false;
   if (OF && !live) body.form = ofContext();
   try {
     await streamBrain(body, (ev) => {
       if (ev.t !== 'say') dbg('brain ' + ev.t + (ev.error ? ' ' + ev.error : ''));
-      if (ev.t === 'heard') { heard = ev.heard; addMsg('me', ev.heard); if (!pendingFile && previewWanted(heard)) prevTaken = true; else if (!pendingFile && (MAC_WORDS.test(heard) || macOn())) macTaken = true; }
-      else if (macTaken || prevTaken) { /* the Mac Helper / the preview answers this one */ }
+      if (ev.t === 'heard') { heard = ev.heard; addMsg('me', ev.heard); if (!pendingFile && OF && OF.plan && OF.savedAs && SUBMIT_WORDS.test(heard)) subTaken = true; else if (!pendingFile && previewWanted(heard)) prevTaken = true; else if (!pendingFile && (MAC_WORDS.test(heard) || macOn())) macTaken = true; }
+      else if (macTaken || prevTaken || subTaken) { /* the Mac Helper / the preview answers this one */ }
       else if (ev.t === 'say') {
         if (said && (said.trim().endsWith(ev.text.trim()) || /^(okay|ok|got it|alright|好的|收到|baik)[^.!?。！？]{0,14}[.!。！]?$/i.test(ev.text.trim()))) return;  // one acknowledgement is enough
         said += (said ? ' ' : '') + ev.text;
@@ -682,6 +682,7 @@ async function runBrain(body, typed) {
     throw err;
   }
   if (ignored) return 'ignored';
+  if (subTaken) { talkEnd(); if (!reopenedSubmit(heard, true)) ask(heard); return 'ok'; }
   if (prevTaken) { talkEnd(); previewShow(heard, true); return 'ok'; }
   if (macTaken) { talkEnd(); macAsk(heard, true); return 'ok'; }
   let reply = (final && final.reply) || said;
@@ -954,6 +955,7 @@ function liveNote(text) { const me = live; if (!me || !me.dc || me.dc.readyState
   liveSend(me, { type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: 'NOVA APP NOTE: ' + text + ' Never tell Boss you did not get a file; the app has it. If he asks, say yes, you have it, and carry on.' }] } }); }
 function liveLocal(me, t) {
   if (pendingFile) { fileAnswer(t); return; }
+  if (reopenedSubmit(t)) return;
   if (previewWanted(t) && previewShow(t)) return;
   if (OF && OF.localQ && ofLocalAnswer(t)) return;
   meSay(t); liveSend(me, { type: 'response.create' }); // not a plan answer: the live voice answers as usual
@@ -1089,8 +1091,15 @@ function previewShow(text, shown) {
   novaSay('Here’s the preview, Boss' + (F.savedAs === 'draft' ? ' (it’s saved as a Draft)' : F.savedAs === 'kitchen' ? ' (it’s already with the Kitchen)' : '') + '.');
   ofReviewPdf(); return true;
 }
+// 30th Nov 2026 : a plan opened again for its Preview ( saved Draft ) is sent to the Kitchen from here when Boss says submit
+const SUBMIT_WORDS = /\bsubmit\b|send (it )?to (the )?kitchen|提交|送去厨房|进kitchen|進kitchen|去kitchen|hantar ke dapur/i;
+function reopenedSubmit(t, shown) {
+  if (!(OF && OF.plan && OF.savedAs && SUBMIT_WORDS.test(String(t || '')) && !OF_NO.test(String(t)))) return false;
+  if (!shown) meSay(t); novaSay('Sending ' + (OF.name || 'this') + '’s order to the Kitchen now, Boss.'); setTimeout(() => ofSubmit(false), 900); return true;
+}
 function tell(text) {
   if (!text) return;
+  if (reopenedSubmit(text)) return;
   if (previewWanted(text) && previewShow(text)) return;
   if (OF && OF.localQ && ofLocalAnswer(text)) return;
   if (!pendingFile && (MAC_WORDS.test(text) || macOn()) && !(live && live.dc && live.dc.readyState === 'open')) { macAsk(text); return; }
@@ -1138,6 +1147,7 @@ async function onLive(me, ev) {
       if (fakeHeard(t)) { dbg('dropped fake transcript'); t = ''; }
       me.heard[ev.item_id] = t;
       if (me.hold) { const b = me.bubbles[ev.item_id]; if (b) b.remove(); if (t) liveLocal(me, t); break; }
+      if (t && !pendingFile && OF && OF.plan && OF.savedAs && SUBMIT_WORDS.test(t)) { liveSend(me, { type: 'response.cancel' }); const b = me.bubbles[ev.item_id]; if (b) b.remove(); if (reopenedSubmit(t)) break; }
       if (t && !pendingFile && previewWanted(t)) { liveSend(me, { type: 'response.cancel' }); const b = me.bubbles[ev.item_id]; if (b) b.remove(); previewShow(t); break; }
       const el = me.bubbles[ev.item_id];
       if (el) { if (t) el.firstChild.nodeValue = t; else el.remove(); }
