@@ -284,7 +284,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261130-1035a';
+const NOVA_BUILD = 'b20261130-1050a';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -1054,12 +1054,32 @@ const PREVIEW_WORDS = /\bpre-?view\b|\bshow\b.{0,20}\b(meal )?plan\b|预览|預�
 function previewWanted(t) {
   if (!PREVIEW_WORDS.test(String(t || ''))) return false;
   if (/\b(save|draft|submit)\b|提交|保存|存/i.test(String(t))) return false; // "save it, then show me" : the save goes first
-  if (OF && OF.plan) return true;
-  try { const g = JSON.parse(localStorage.getItem('novaLastOF') || 'null'); return !!(g && g.plan && Date.now() - g.savedAt < 24 * 3600e3); } catch { return false; }
+  return true; // the plan in hand, the one just saved here, or else the newest Draft in the Kitchen Console
+}
+// 30th Nov 2026 : no plan on this device → the newest Nova Draft in the Kitchen Console ( saved in the last 24 hours ) is opened for the preview
+async function previewFromDraft(text, shown) {
+  if (text && !shown) meSay(text);
+  try {
+    const q = JSON.parse((await brainCall({ mode: 'tool', name: 'aera_query', args: { source: 'coll:nova_drafts', order_by: 'at', desc: true, limit: 1 } })).output);
+    const row = (q.rows || [])[0], d = row && row.d;
+    if (!d || !Array.isArray(d.pl) || !d.pl.length || Date.now() - Date.parse(row.at || 0) > 24 * 3600e3) { novaSay('Boss, I don’t have a Meal Plan from today to preview. Build one and I’ll show it to you.'); return; }
+    const R = JSON.parse((await brainCall({ mode: 'tool', name: 'aera_recipes', args: {} })).output), by = {}; (R.recipes || []).forEach((r) => { by[r.code] = r; });
+    const n = {}, meals = d.pl.map(([day, str]) => { n[day] = (n[day] || 0) + 1;
+      const comps = String(str).split(',').map((t) => { const [code, g] = t.split(':'); const r = by[code] || { name: code }; return { code, name: r.name, grams: +g || 0, r }; });
+      const sum = (f) => comps.reduce((a, c) => a + (+c.r[f] || 0) * c.grams / 100, 0), cnt = (k) => comps.filter((c) => c.r.cat === k).length;
+      const price = Math.round((sum('rm_per_100g') + (+R.pack_rm || 1.8) + (Math.max(0, cnt('protein') - 1) + Math.max(0, cnt('vegetable') - 1)) * (+R.extra_comp_rm || 0.5)) * 100) / 100;
+      return { day: +day, slot: n[day], comps: comps.map(({ code, name, grams }) => ({ code, name, grams })), kcal: Math.round(sum('kcal_100g')), p: Math.round(sum('p_100g')), c: Math.round(sum('c_100g')), f: Math.round(sum('f_100g')), price }; });
+    const days = new Set(meals.map((m) => m.day)).size;
+    if (OF) document.getElementById('ofWrap')?.remove(); OF = null; orderForm();
+    Object.assign(OF, { name: d.name || '', email: d.email || '', phone: d.phone || '', fulfil: d.fulfil || '', addr1: d.address || '', date: d.date || OF.date, slot: d.slot || '', basis: d.basis || 'raw', spice: d.spice || 'normal', seas: d.seas || 'normal', pack: d.pack || 'bento',
+      pay: d.sp ? 'sponsored' : ({ cash: 'cash', transfer: 'transfer', myacct: 'send' })[d.pay] || 'cash', kind: 'plan', kindSet: true, per_day: String(Math.max(...Object.values(n))), step: 6, savedAs: 'draft',
+      plan: { meals, days, boxes: meals.length, total_rm: Math.round(meals.reduce((a, m) => a + m.price, 0) * 100) / 100, home: [], unmatched: [], assumptions: [] } });
+    novaSay('Here’s the preview, Boss (it’s saved as a Draft).'); OF.pdfUrl = null; await ofReviewPdf();
+  } catch (e) { addMsg('err', 'Couldn’t open the preview: ' + (e.message || e)); }
 }
 function previewShow(text, shown) {
   if (!(OF && OF.plan)) { try { const g = JSON.parse(localStorage.getItem('novaLastOF') || 'null'); if (g && g.plan) { if (OF) document.getElementById('ofWrap')?.remove(); OF = g; OF.step = 6; } } catch {} }
-  if (!(OF && OF.plan)) return false;
+  if (!(OF && OF.plan)) { previewFromDraft(text, shown); return true; }
   if (text && !shown) meSay(text);
   const F = OF; F.pdfUrl = null; F.pdfPlan = null;
   novaSay('Here’s the preview, Boss' + (F.savedAs === 'draft' ? ' (it’s saved as a Draft)' : F.savedAs === 'kitchen' ? ' (it’s already with the Kitchen)' : '') + '.');
