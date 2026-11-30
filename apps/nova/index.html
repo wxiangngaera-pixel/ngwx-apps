@@ -284,7 +284,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261129-1720a';
+const NOVA_BUILD = 'b20261130-1035a';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -658,13 +658,13 @@ async function streamBrain(body, on) {
 }
 
 async function runBrain(body, typed) {
-  let bubble = null, said = '', heard = typed || '', final = null, ignored = false, macTaken = false;
+  let bubble = null, said = '', heard = typed || '', final = null, ignored = false, macTaken = false, prevTaken = false;
   if (OF && !live) body.form = ofContext();
   try {
     await streamBrain(body, (ev) => {
       if (ev.t !== 'say') dbg('brain ' + ev.t + (ev.error ? ' ' + ev.error : ''));
-      if (ev.t === 'heard') { heard = ev.heard; addMsg('me', ev.heard); if (!pendingFile && (MAC_WORDS.test(heard) || macOn())) macTaken = true; }
-      else if (macTaken) { /* the Mac Helper answers this one */ }
+      if (ev.t === 'heard') { heard = ev.heard; addMsg('me', ev.heard); if (!pendingFile && previewWanted(heard)) prevTaken = true; else if (!pendingFile && (MAC_WORDS.test(heard) || macOn())) macTaken = true; }
+      else if (macTaken || prevTaken) { /* the Mac Helper / the preview answers this one */ }
       else if (ev.t === 'say') {
         if (said && (said.trim().endsWith(ev.text.trim()) || /^(okay|ok|got it|alright|好的|收到|baik)[^.!?。！？]{0,14}[.!。！]?$/i.test(ev.text.trim()))) return;  // one acknowledgement is enough
         said += (said ? ' ' : '') + ev.text;
@@ -682,6 +682,7 @@ async function runBrain(body, typed) {
     throw err;
   }
   if (ignored) return 'ignored';
+  if (prevTaken) { talkEnd(); previewShow(heard, true); return 'ok'; }
   if (macTaken) { talkEnd(); macAsk(heard, true); return 'ok'; }
   let reply = (final && final.reply) || said;
   // the New Order form asks its next question itself, right after Nova's short "Got it"
@@ -953,6 +954,7 @@ function liveNote(text) { const me = live; if (!me || !me.dc || me.dc.readyState
   liveSend(me, { type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: 'NOVA APP NOTE: ' + text + ' Never tell Boss you did not get a file; the app has it. If he asks, say yes, you have it, and carry on.' }] } }); }
 function liveLocal(me, t) {
   if (pendingFile) { fileAnswer(t); return; }
+  if (previewWanted(t) && previewShow(t)) return;
   if (OF && OF.localQ && ofLocalAnswer(t)) return;
   meSay(t); liveSend(me, { type: 'response.create' }); // not a plan answer: the live voice answers as usual
 }
@@ -1048,8 +1050,24 @@ async function macAsk(text, shown) {
   catch (e) { addMsg('err', 'Nova couldn’t reach your Mac: ' + (e.message || e)); }
   finally { setState(null, 'Tap the mic to talk'); }
 }
+const PREVIEW_WORDS = /\bpre-?view\b|\bshow\b.{0,20}\b(meal )?plan\b|预览|預覽|(给|給)我看.{0,6}(plan|计划|計劃|配餐|餐单)|看一下.{0,6}(plan|计划|計劃|配餐|餐单)|pratonton/i;
+function previewWanted(t) {
+  if (!PREVIEW_WORDS.test(String(t || ''))) return false;
+  if (/\b(save|draft|submit)\b|提交|保存|存/i.test(String(t))) return false; // "save it, then show me" : the save goes first
+  if (OF && OF.plan) return true;
+  try { const g = JSON.parse(localStorage.getItem('novaLastOF') || 'null'); return !!(g && g.plan && Date.now() - g.savedAt < 24 * 3600e3); } catch { return false; }
+}
+function previewShow(text, shown) {
+  if (!(OF && OF.plan)) { try { const g = JSON.parse(localStorage.getItem('novaLastOF') || 'null'); if (g && g.plan) { if (OF) document.getElementById('ofWrap')?.remove(); OF = g; OF.step = 6; } } catch {} }
+  if (!(OF && OF.plan)) return false;
+  if (text && !shown) meSay(text);
+  const F = OF; F.pdfUrl = null; F.pdfPlan = null;
+  novaSay('Here’s the preview, Boss' + (F.savedAs === 'draft' ? ' (it’s saved as a Draft)' : F.savedAs === 'kitchen' ? ' (it’s already with the Kitchen)' : '') + '.');
+  ofReviewPdf(); return true;
+}
 function tell(text) {
   if (!text) return;
+  if (previewWanted(text) && previewShow(text)) return;
   if (OF && OF.localQ && ofLocalAnswer(text)) return;
   if (!pendingFile && (MAC_WORDS.test(text) || macOn()) && !(live && live.dc && live.dc.readyState === 'open')) { macAsk(text); return; }
   if (!pendingFile && /文件|档案|檔案|上传|上載|发了|發了|\b(file|upload(ed)?|pdf|attach(ed)?)\b/i.test(text)) {
@@ -1096,6 +1114,7 @@ async function onLive(me, ev) {
       if (fakeHeard(t)) { dbg('dropped fake transcript'); t = ''; }
       me.heard[ev.item_id] = t;
       if (me.hold) { const b = me.bubbles[ev.item_id]; if (b) b.remove(); if (t) liveLocal(me, t); break; }
+      if (t && !pendingFile && previewWanted(t)) { liveSend(me, { type: 'response.cancel' }); const b = me.bubbles[ev.item_id]; if (b) b.remove(); previewShow(t); break; }
       const el = me.bubbles[ev.item_id];
       if (el) { if (t) el.firstChild.nodeValue = t; else el.remove(); }
       if (t) { history.push({ role: 'user', content: t }); history = history.slice(-30); saveOne('user', t); }
@@ -1936,7 +1955,12 @@ function ofMerge(a) {
   const pay = { transfer: 'transfer', cash: 'cash', sponsored: 'sponsored', myacct: 'send', send: 'send' }[a.pay];
   if (pay) F.pay = pay;
   if (a.note) F.note = String(a.note);
-  if (a.plan_text) { F.kind = 'plan'; F.kindSet = true; F.ptext = String(a.plan_text); F.plan = null; ofBuildPlan(); }
+  /* 30th Nov 2026 : a plan already built is kept; what Boss says next is added to it or changes it ( it used to replace the whole plan, Terrence Teo ) */
+  if (a.plan_text) { F.kind = 'plan'; F.kindSet = true; const P0 = F.plan || F.lastPlan;
+    if (P0 && P0.meals && P0.meals.length) { const w = F.basis === 'raw' ? 'g raw' : 'g cooked';
+      F.ptext = 'Keep this plan exactly ( every meal, every food and every gram ), and only add or change what Boss says now: ' + String(a.plan_text) + '\n\nCURRENT PLAN:\n' + P0.meals.map((m) => 'Day ' + m.day + ' Meal ' + m.slot + ': ' + m.comps.map((c) => c.name + ' ' + c.grams + w).join(' + ')).join('\n'); }
+    else F.ptext = String(a.plan_text);
+    if (F.plan) F.lastPlan = F.plan; F.plan = null; ofBuildPlan(); }
   for (const it of a.items || []) if (it && it.id) { F.kindSet = true; if (!mt && !a.plan_text) F.kind = it.kind === 'bundle' ? 'bundle' : 'meal'; }
   for (const it of a.items || []) if (it && it.id) F.items[it.id] = { kind: it.kind === 'bundle' ? 'bundle' : 'meal', id: it.id, name: it.name || it.id, qty: Math.max(0, +it.qty || 1) };
   // jump to the first step that still needs something
@@ -2409,6 +2433,7 @@ function ofSubmit(draft) {
   if (draft) d.draft = 1; else d.auto = 1;
   const j = btoa(unescape(encodeURIComponent(JSON.stringify(d)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   addMsg('nova', draft ? 'Saving ' + (d.name || 'this') + '\u2019s order as a Draft\u2026' : 'Sending ' + d.name + '’s order to the Kitchen…');
+  try { if (F.plan) localStorage.setItem('novaLastOF', JSON.stringify({ ...F, pfile: null, all: [], pdfUrl: null, pdfPlan: null, pdfBusy: false, localQ: '', savedAt: Date.now(), savedAs: draft ? 'draft' : 'kitchen' })); } catch {}
   document.getElementById('ofWrap')?.remove(); OF = null;
   location.href = 'https://aeramealprep.net/kitchen/?app=no&nova=' + j + '#neworder';
 }
