@@ -284,7 +284,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261130-1905a';
+const NOVA_BUILD = 'b20261130-1915a';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -460,7 +460,9 @@ function fmtDay(d) {
   return n + sfx + ' ' + 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[d.getMonth()] + ' ' + d.getFullYear();
 }
 let lastDay = '';
+let LAST_ME = '', LAST_ME_AT = 0, RECENT_ME = []; // what Boss said lately ( 30th Nov 2026 : Nova may only build a plan from his own words )
 function addMsg(cls, text, when) {
+  if (cls === 'me' && !when) { LAST_ME = String(text || ''); LAST_ME_AT = Date.now(); RECENT_ME = RECENT_ME.filter((x) => Date.now() - x.at < 15 * 60e3).concat({ at: Date.now(), t: LAST_ME }).slice(-8); }
   const d = when ? new Date(when) : new Date();
   const day = fmtDay(d);
   if (cls !== 'err' && day !== lastDay) {
@@ -1994,6 +1996,11 @@ function ofMerge(a) {
   if (pay) F.pay = pay;
   if (a.note) F.note = String(a.note);
   /* 30th Nov 2026 : a plan already built is kept; what Boss says next is added to it or changes it ( it used to replace the whole plan, Terrence Teo ) */
+  /* 30th Nov 2026 : no plan yet and Boss hasn't said what goes in it ( no food, grams or numbers ) : ask him, never make one up */
+  const PLAN_SAID = /\d|[一二两三四五六七八九十半]\s*(餐|天|克|份|盒)|克|gram|\bg\b|chicken|鸡|鱼|fish|salmon|toman|beef|牛|lamb|羊|rice|饭|basmati|potato|土豆|薯|veg|菜|broccoli|spinach|cabbage|egg|蛋|tofu|豆腐|prawn|虾|pasta|noodle|面|protein|carb|ayam|ikan|nasi|sayur/i;
+  if (a.plan_text && !(F.plan || F.lastPlan) && !(pendingFile || F.pfile || F.flow === 'coach') && Date.now() - LAST_ME_AT < 120000 && !RECENT_ME.some((x) => PLAN_SAID.test(x.t))) {
+    F.kind = 'plan'; F.kindSet = true; a = { ...a }; delete a.plan_text;
+    setTimeout(() => novaSay('What goes in the plan, Boss? Tell me the foods and grams, meals a day and how many days, or upload the coach’s plan.'), 400); }
   if (a.plan_text) { F.kind = 'plan'; F.kindSet = true; const P0 = F.plan || F.lastPlan;
     if (P0 && P0.meals && P0.meals.length) { const w = F.basis === 'raw' ? 'g raw' : 'g cooked';
       F.ptext = 'Keep this plan exactly ( every meal, every food and every gram ), and only add or change what Boss says now: ' + String(a.plan_text) + '\n\nCURRENT PLAN:\n' + P0.meals.map((m) => 'Day ' + m.day + ' Meal ' + m.slot + ': ' + m.comps.map((c) => c.name + ' ' + c.grams + w).join(' + ')).join('\n'); }
