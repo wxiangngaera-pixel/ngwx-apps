@@ -937,7 +937,7 @@ setInterval(liveHoldSync, 400);
 // 30th Nov 2026 : Nova answers in the language Boss is speaking now ( it drifted into English after the app's own English lines )
 function bossLang(t) { const x = String(t ?? (Date.now() - LAST_ME_AT < 10 * 60e3 ? LAST_ME : '') ?? '');
   if ((x.match(/[\u4e00-\u9fff]/g) || []).length >= 2) return 'zh';
-  if (/\b(saya|tak|nak|boleh|tolong|esok|berapa|sudah|belum|terima kasih|bos)\b/i.test(x)) return 'ms'; return x ? 'en' : ''; }
+  if (/\b(saya|tak|nak|boleh|tolong|esok|berapa|sudah|belum|terima kasih|bos)\b/i.test(x)) return 'ms'; return x.trim().split(/\s+/).length >= 3 ? 'en' : ''; } // a word or two ( "MAP", "OK" ) doesn't switch the language
 const LANG_NOTE = { zh: 'Boss is speaking Chinese now. From now on reply ONLY in Simplified Chinese ( Malaysian Mandarin, call him 老板 ), until he speaks another language. Food names, grams and order numbers may stay as they are.', ms: 'Boss is speaking Malay now. Reply in simple Malay ( call him Bos ) until he speaks another language.', en: 'Boss is speaking English now. Reply in English until he speaks another language.' };
 function liveSay(text) { const me = live; if (!me || !me.dc || me.dc.readyState !== 'open') return; (me.sayQ = me.sayQ || []).push(text); if (!me.busyResp) liveFlush(me); }
 function liveFlush(me) { if (!me.sayQ || !me.sayQ.length || me.busyResp) return; const text = me.sayQ.splice(0).join(' '); me.busyResp = true;
