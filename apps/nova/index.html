@@ -284,7 +284,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261201-0515a';
+const NOVA_BUILD = 'b20261201-0900a';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -660,15 +660,15 @@ async function streamBrain(body, on) {
 }
 
 async function runBrain(body, typed) {
-  let bubble = null, said = '', heard = typed || '', final = null, ignored = false, macTaken = false, prevTaken = false, subTaken = false, fake = false;
+  let bubble = null, said = '', heard = typed || '', final = null, ignored = false, macTaken = false, prevTaken = false, subTaken = false, appTaken = false, fake = false;
   if (OF && !live) body.form = ofContext();
   try {
     await streamBrain(body, (ev) => {
       if (ev.t !== 'say') dbg('brain ' + ev.t + (ev.error ? ' ' + ev.error : ''));
       if (fake) return; // 30th Nov 2026 : the transcriber repeated its own hint : nothing Nova says or does for it is shown, spoken or saved
       if (ev.t === 'heard' && fakeHeard(ev.heard)) { fake = true; dbg('dropped fake heard'); return; }
-      if (ev.t === 'heard') { heard = ev.heard; addMsg('me', ev.heard); if (!pendingFile && OF && OF.plan && OF.savedAs && SUBMIT_WORDS.test(heard)) subTaken = true; else if (!pendingFile && previewWanted(heard)) prevTaken = true; else if (!pendingFile && (MAC_WORDS.test(heard) || macOn())) macTaken = true; }
-      else if (macTaken || prevTaken || subTaken) { /* the Mac Helper / the preview answers this one */ }
+      if (ev.t === 'heard') { heard = ev.heard; addMsg('me', ev.heard); if (!pendingFile && aeraAppFor(heard)) appTaken = true; else if (!pendingFile && OF && OF.plan && OF.savedAs && SUBMIT_WORDS.test(heard)) subTaken = true; else if (!pendingFile && previewWanted(heard)) prevTaken = true; else if (!pendingFile && (MAC_WORDS.test(heard) || macOn())) macTaken = true; }
+      else if (macTaken || prevTaken || subTaken || appTaken) { /* the Mac Helper / the preview answers this one */ }
       else if (ev.t === 'say') {
         if (said && (said.trim().endsWith(ev.text.trim()) || /^(okay|ok|got it|alright|好的|收到|baik)[^.!?。！？]{0,14}[.!。！]?$/i.test(ev.text.trim()))) return;  // one acknowledgement is enough
         said += (said ? ' ' : '') + ev.text;
@@ -687,6 +687,7 @@ async function runBrain(body, typed) {
   }
   if (fake) { if (talk) talkEnd(); return 'ignored'; }
   if (ignored) return 'ignored';
+  if (appTaken) { talkEnd(); openAeraApp(heard, true); return 'ok'; }
   if (subTaken) { talkEnd(); if (!reopenedSubmit(heard, true)) ask(heard); return 'ok'; }
   if (prevTaken) { talkEnd(); previewShow(heard, true); return 'ok'; }
   if (macTaken) { talkEnd(); macAsk(heard, true); return 'ok'; }
@@ -965,6 +966,7 @@ function liveNote(text) { const me = live; if (!me || !me.dc || me.dc.readyState
   liveSend(me, { type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: 'NOVA APP NOTE: ' + text + ' Never tell Boss you did not get a file; the app has it. If he asks, say yes, you have it, and carry on.' }] } }); }
 function liveLocal(me, t) {
   if (pendingFile) { fileAnswer(t); return; }
+  if (openAeraApp(t)) return;
   if (reopenedSubmit(t)) return;
   if (previewWanted(t) && previewShow(t)) return;
   if (OF && OF.localQ && ofLocalAnswer(t)) return;
@@ -1107,8 +1109,34 @@ function reopenedSubmit(t, shown) {
   if (!(OF && OF.plan && OF.savedAs && SUBMIT_WORDS.test(String(t || '')) && !OF_NO.test(String(t)))) return false;
   if (!shown) meSay(t); novaSay('Sending ' + (OF.name || 'this') + '’s order to the Kitchen now, Boss.'); setTimeout(() => ofSubmit(false), 900); return true;
 }
+// 1st Dec 2026 : "Nova, open Warehouse / 打开 Fridge / buka Delivery" opens that AERA app
+const AERA_APPS = [
+  ['New Order', /new order|新订单|新單|新的订单|order baru/i, 'https://aeramealprep.net/kitchen/?app=no#neworder'],
+  ['Kitchen Console', /console|kitchen console|厨房|控制台|dapur/i, 'https://aeramealprep.net/kitchen/?app=kc'],
+  ['Order', /\border(s)? app\b|\baera order\b|订单app|订单/i, 'https://aeramealprep.net/kitchen-app/'],
+  ['Delivery', /delivery|送货|派送|penghantaran/i, 'https://aeramealprep.net/kitchen/?app=dlv'],
+  ['Warehouse', /warehouse|仓库|stor\b|gudang/i, 'https://aeramealprep.net/kitchen/?app=wh'],
+  ['Accounts', /account(s|ing)?|会计|账|akaun/i, 'https://aeramealprep.net/kitchen/?app=acc'],
+  ['Calculator', /calculator|计算|kalkulator/i, 'https://aeramealprep.net/kitchen/?app=calc'],
+  ['Corporate', /corporate|公司|korporat/i, 'https://aeramealprep.net/checkout/?app=corp'],
+  ['B2B', /\bb2b\b|merchant/i, 'https://aeramealprep.net/kitchen/?app=b2b'],
+  ['Fridge', /fridge|冰箱|peti/i, 'https://aeramealprep.net/fridge/?app=1'],
+  ['Referral', /referr(al|er)|推荐|rujukan/i, 'https://aeramealprep.net/referrer-portal/?app=1'],
+  ['Coach Plan', /coach|教练|jurulatih/i, 'https://aeramealprep.net/coach-plan-builder/?app=1'],
+  ['Meal Prep', /meal prep|shop|website|网站|商店|kedai|\baera\b/i, 'https://aeramealprep.net/'],
+];
+const OPEN_WORDS = /^\s*(nova[,，\s]*)?(please\s+)?(open|launch|go to|show me|帮我)?\s*(打开|开一下|開|开|open|launch|buka)\b|(打开|開啟|开启|buka)/i;
+function aeraAppFor(t) { const x = String(t || ''); if (!OPEN_WORDS.test(x) || /\b(file|pdf|folder|safari|chrome|finder|whatsapp)\b|文件|档案/i.test(x)) return null;
+  if (x.length > 60) return null; return AERA_APPS.find(([, re]) => re.test(x)) || null; }
+function openAeraApp(t, shown) { const a = aeraAppFor(t); if (!a) return false;
+  if (t && !shown) meSay(t);
+  let w = null; try { w = window.open(a[2], '_blank'); } catch {}
+  const el = novaSay(w ? 'Opening AERA ' + a[0] + ', Boss.' : 'Here’s AERA ' + a[0] + ', Boss.');
+  if (el && !w) msgBtns(el, [['Open AERA ' + a[0], () => window.open(a[2], '_blank'), true]]);
+  return true; }
 function tell(text) {
   if (!text) return;
+  if (openAeraApp(text)) return;
   if (reopenedSubmit(text)) return;
   if (previewWanted(text) && previewShow(text)) return;
   if (OF && OF.localQ && ofLocalAnswer(text)) return;
@@ -1160,6 +1188,7 @@ async function onLive(me, ev) {
       me.heard[ev.item_id] = t;
       if (t) { const lg = bossLang(t); if (lg && lg !== me.lang) { me.lang = lg; liveSend(me, { type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: 'NOVA APP NOTE: ' + LANG_NOTE[lg] }] } }); } }
       if (me.hold) { const b = me.bubbles[ev.item_id]; if (b) b.remove(); if (t) liveLocal(me, t); break; }
+      if (t && !pendingFile && aeraAppFor(t)) { liveSend(me, { type: 'response.cancel' }); const b = me.bubbles[ev.item_id]; if (b) b.remove(); openAeraApp(t); break; }
       if (t && !pendingFile && OF && OF.plan && OF.savedAs && SUBMIT_WORDS.test(t)) { liveSend(me, { type: 'response.cancel' }); const b = me.bubbles[ev.item_id]; if (b) b.remove(); if (reopenedSubmit(t)) break; }
       if (t && !pendingFile && previewWanted(t)) { liveSend(me, { type: 'response.cancel' }); const b = me.bubbles[ev.item_id]; if (b) b.remove(); previewShow(t); break; }
       const el = me.bubbles[ev.item_id];
