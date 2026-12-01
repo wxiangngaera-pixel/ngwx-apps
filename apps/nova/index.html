@@ -284,7 +284,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261201-1030a';
+const NOVA_BUILD = 'b20261201-1100a';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -667,7 +667,7 @@ async function runBrain(body, typed) {
       if (ev.t !== 'say') dbg('brain ' + ev.t + (ev.error ? ' ' + ev.error : ''));
       if (fake) return; // 30th Nov 2026 : the transcriber repeated its own hint : nothing Nova says or does for it is shown, spoken or saved
       if (ev.t === 'heard' && fakeHeard(ev.heard)) { fake = true; dbg('dropped fake heard'); return; }
-      if (ev.t === 'heard') { heard = ev.heard; addMsg('me', ev.heard); if (!pendingFile && (RFQ && RFQ.need) || ((LMQ || INVQ) ? (OF_YES.test(heard) || OF_NO.test(heard)) : (LM_WORDS.test(heard) || INV_WORDS.test(heard) || RF_WORDS.test(heard)))) lmTaken = true; else if (!pendingFile && aeraAppFor(heard)) appTaken = true; else if (!pendingFile && OF && OF.plan && OF.savedAs && SUBMIT_WORDS.test(heard)) subTaken = true; else if (!pendingFile && previewWanted(heard)) prevTaken = true; else if (!pendingFile && (MAC_WORDS.test(heard) || macOn())) macTaken = true; }
+      if (ev.t === 'heard') { heard = ev.heard; addMsg('me', ev.heard); if (!pendingFile && (RFQ && RFQ.need) || (COQ && COQ.need) || ((LMQ || INVQ) ? (OF_YES.test(heard) || OF_NO.test(heard)) : (LM_WORDS.test(heard) || INV_WORDS.test(heard) || RF_WORDS.test(heard) || CO_WORDS.test(heard)))) lmTaken = true; else if (!pendingFile && aeraAppFor(heard)) appTaken = true; else if (!pendingFile && OF && OF.plan && OF.savedAs && SUBMIT_WORDS.test(heard)) subTaken = true; else if (!pendingFile && previewWanted(heard)) prevTaken = true; else if (!pendingFile && (MAC_WORDS.test(heard) || macOn())) macTaken = true; }
       else if (macTaken || prevTaken || subTaken || appTaken || lmTaken) { /* the Mac Helper / the preview answers this one */ }
       else if (ev.t === 'say') {
         if (said && (said.trim().endsWith(ev.text.trim()) || /^(okay|ok|got it|alright|好的|收到|baik)[^.!?。！？]{0,14}[.!。！]?$/i.test(ev.text.trim()))) return;  // one acknowledgement is enough
@@ -1229,7 +1229,39 @@ async function rfStart(t, shown) { if (t && !shown) meSay(t);
     if (os.length === 1) return go(os[0]);
     const el = novaSay('Which order, Boss?'); if (el) msgBtns(el, os.map((o) => [o.order_no + ' · ' + o.customer + ' · ' + lmDay(o.date), () => go(o)]));
   } catch (e) { addMsg('err', 'Couldn’t check the order: ' + (e.message || e)); } }
+// 1st Dec 2026 : "Nova, assign Ng Say Seong as a coach / remove Kumar as coach" : the Coach Plan App's + Assign Coach, after Confirm
+const CO_WORDS = /\b(assign|make|add|set|appoint|remove|delete|drop)\b.{0,40}\bcoach(es)?\b|\bas (an? )?coach\b|(设|設|当|當|做|加|删|刪|去掉|移除).{0,12}教练|教练.{0,6}(删|刪|去掉|移除)/i;
+let COQ = null;
+function coNext() { const C = COQ; if (!C) return;
+  if (!C.remove && C.gym == null) { C.need = 'gym'; const el = novaSay('Which gym or studio, Boss?'); if (el) msgBtns(el, [['Skip', () => { meSay('Skip'); C.gym = ''; coNext(); }]]); return; }
+  if (!C.remove && C.code == null) { C.need = 'code'; const el = novaSay('Referral code for ' + C.name + '? (e.g. SAYSEONGPREP)'); if (el) msgBtns(el, [['No code', () => { meSay('No code'); C.code = ''; coNext(); }]]); return; }
+  C.need = 'confirm';
+  const el = novaSay(C.remove ? 'Remove ' + C.name + ' (' + C.email + ') as an AERA Coach? Confirm?' : 'Make ' + C.name + ' (' + C.email + ') an AERA Coach' + (C.gym ? ', ' + C.gym : '') + (C.code ? ', code ' + C.code.toUpperCase() : '') + '? Confirm?');
+  if (el) msgBtns(el, [['Confirm', () => coSave(), true], ['Cancel', () => { COQ = null; novaSay('OK Boss, no change.'); }]]); }
+async function coSave() { const C = COQ; COQ = null; if (!C) return;
+  try { const j = await jobsCall({ action: 'coach_set', email: C.email, name: C.name, gym: C.gym || '', code: C.code || '', active: !C.remove });
+    novaSay(j.ok ? (C.remove ? 'Done, Boss. ' + C.name + ' is no longer an AERA Coach.' : 'Done, Boss. ' + C.name + ' is now an AERA Coach.') : 'Not saved, Boss: ' + (j.error || 'error') + '.');
+  } catch (e) { novaSay('Not saved, Boss: ' + (e.message || e) + '.'); } }
+async function coStart(t, shown) { if (t && !shown) meSay(t);
+  const remove = /\b(remove|delete|drop)\b|删|刪|去掉|移除/i.test(t);
+  const email = (/[\w.+-]+@[\w-]+\.[\w.]+/.exec(t) || [])[0];
+  const q = email || String(t).replace(/\b(nova|please|assign|make|add|set|appoint|remove|delete|drop|as|an?|the|coach(es)?|to|for|from|help me|can you)\b|帮我|幫我|把|设|設|为|為|当|當|做|教练|教練|一下|吧|啦/gi, ' ').replace(/[,，.。!?！？]/g, ' ').replace(/\s+/g, ' ').trim();
+  try {
+    if (remove) { const j = await jobsCall({ action: 'coach_list' }); const ql = q.toLowerCase();
+      const cs = (j.coaches || []).filter((c) => c.active && ql && ((c.email || '').toLowerCase().includes(ql) || (c.name || '').toLowerCase().includes(ql)));
+      if (!cs.length) { novaSay('Boss, I can’t see an AERA Coach called ' + (q || 'that') + '.'); return; }
+      const go = (c) => { COQ = { remove: true, email: c.email, name: c.name || c.email, gym: c.gym || '', code: c.ref_code || '' }; coNext(); };
+      if (cs.length === 1) return go(cs[0]); const el = novaSay('Which Coach, Boss?'); if (el) msgBtns(el, cs.map((c) => [(c.name || c.email) + ' · ' + c.email, () => go(c)])); return; }
+    if (!q) { novaSay('Who should be the Coach, Boss? Their name or the email of their AERA account.'); return; }
+    const j = await jobsCall({ action: 'person_find', query: q }); const ps = j.people || [];
+    if (!ps.length) { novaSay('Boss, no AERA account matches ' + q + '. They need to sign up on AERA first.'); return; }
+    const go = (p) => { COQ = { remove: false, email: p.email, name: p.name || p.email, gym: null, code: null }; coNext(); };
+    if (ps.length === 1) return go(ps[0]); const el = novaSay('Which account, Boss?'); if (el) msgBtns(el, ps.map((p) => [(p.name || '—') + ' · ' + p.email, () => go(p)]));
+  } catch (e) { addMsg('err', 'Couldn’t check: ' + (e.message || e)); } }
 function lmTry(t, shown) {
+  if (COQ && COQ.need === 'confirm') { if (OF_YES.test(t)) { if (!shown) meSay(t); coSave(); return true; } if (OF_NO.test(t)) { if (!shown) meSay(t); COQ = null; novaSay('OK Boss, no change.'); return true; } }
+  else if (COQ && COQ.need) { if (!shown) meSay(t); const v = /^\s*(skip|no( code)?|none|没有|沒有|不用|tiada)\b/i.test(t) ? '' : t.trim(); if (COQ.need === 'gym') COQ.gym = v; else COQ.code = v.replace(/\s+/g, '').toUpperCase(); coNext(); return true; }
+  if (CO_WORDS.test(t)) { coStart(t, shown); return true; }
   if (RFQ && RFQ.need === 'confirm') { if (OF_YES.test(t)) { if (!shown) meSay(t); rfSave(); return true; } if (OF_NO.test(t)) { if (!shown) meSay(t); RFQ = null; novaSay('OK Boss, nothing recorded.'); return true; } }
   else if (RFQ && RFQ.need) { if (!shown) meSay(t); if (/^\s*(stop|cancel refund|算了|不用了)\b/i.test(t)) { RFQ = null; novaSay('OK Boss, nothing recorded.'); return true; } rfFill(t); rfNext(); return true; }
   if (RF_WORDS.test(t) && !/\b(how many|list|which|total)\b|多少|哪些/i.test(t)) { rfStart(t, shown); return true; }
@@ -1295,7 +1327,7 @@ async function onLive(me, ev) {
       me.heard[ev.item_id] = t;
       if (t) { const lg = bossLang(t); if (lg && lg !== me.lang) { me.lang = lg; liveSend(me, { type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: 'NOVA APP NOTE: ' + LANG_NOTE[lg] }] } }); } }
       if (me.hold) { const b = me.bubbles[ev.item_id]; if (b) b.remove(); if (t) liveLocal(me, t); break; }
-      if (t && !pendingFile && (RFQ && RFQ.need) || ((LMQ || INVQ) ? (OF_YES.test(t) || OF_NO.test(t)) : (LM_WORDS.test(t) || INV_WORDS.test(t) || RF_WORDS.test(t)))) { liveSend(me, { type: 'response.cancel' }); const b = me.bubbles[ev.item_id]; if (b) b.remove(); if (lmTry(t)) break; }
+      if (t && !pendingFile && (RFQ && RFQ.need) || (COQ && COQ.need) || ((LMQ || INVQ) ? (OF_YES.test(t) || OF_NO.test(t)) : (LM_WORDS.test(t) || INV_WORDS.test(t) || RF_WORDS.test(t) || CO_WORDS.test(t)))) { liveSend(me, { type: 'response.cancel' }); const b = me.bubbles[ev.item_id]; if (b) b.remove(); if (lmTry(t)) break; }
       if (t && !pendingFile && aeraAppFor(t)) { liveSend(me, { type: 'response.cancel' }); const b = me.bubbles[ev.item_id]; if (b) b.remove(); openAeraApp(t); break; }
       if (t && !pendingFile && OF && OF.plan && OF.savedAs && SUBMIT_WORDS.test(t)) { liveSend(me, { type: 'response.cancel' }); const b = me.bubbles[ev.item_id]; if (b) b.remove(); if (reopenedSubmit(t)) break; }
       if (t && !pendingFile && previewWanted(t)) { liveSend(me, { type: 'response.cancel' }); const b = me.bubbles[ev.item_id]; if (b) b.remove(); previewShow(t); break; }
