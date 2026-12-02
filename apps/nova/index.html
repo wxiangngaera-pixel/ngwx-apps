@@ -333,7 +333,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261203-0010b';
+const NOVA_BUILD = 'b20261203-0015a';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -371,7 +371,12 @@ $('viewBtn').addEventListener('click', () => setView($('main').classList.contain
 (function () {
   const d = document.createElement('div'); d.className = 'dock'; d.id = 'dock';
   const inn = document.createElement('div'); inn.className = 'din'; d.appendChild(inn); document.body.appendChild(d);
-  const oldRow = $('mic').parentElement; inn.append($('typeForm'), $('mic'));
+  const oldRow = $('mic').parentElement;
+  // 3rd Dec 2026 ( Peter ) : a Refresh button on every page ( the dock is always on top ), for when something is slow to update
+  const rf = document.createElement('button'); rf.type = 'button'; rf.className = 'clip'; rf.id = 'refreshBtn'; rf.setAttribute('aria-label', 'Refresh'); rf.textContent = '\u21BB';
+  rf.style.cssText = 'color:var(--purple-text);border-color:var(--purple)';
+  rf.onclick = () => { rf.textContent = '\u2026'; try { sessionStorage.setItem('novaView', $('main').classList.contains('dashmode') ? 'dash' : 'chat'); } catch {} location.reload(); };
+  inn.append(rf, $('typeForm'), $('mic'));
   const hc = document.createElement('div'); hc.className = 'hchips'; const lv = dEl('span', 'live', '\u25CF Live'); lv.style.cssText = 'font-size:12px;align-self:center'; hc.append(lv, $('handsFree'), $('engine')); $('date').after(hc);
   if (oldRow && !oldRow.children.length) oldRow.hidden = true;
   const sync = () => { d.hidden = $('main').hidden; ['listening', 'thinking', 'speaking'].forEach((c) => d.classList.toggle(c, app.classList.contains(c))); };
