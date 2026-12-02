@@ -178,6 +178,24 @@
   .nrow .a button{background:none;border:0;color:var(--purple-text);font:inherit;font-weight:600;cursor:pointer;padding:0;min-height:32px}
   .live{color:var(--green)}
   .dock.listening .mic{background:var(--orange);box-shadow:0 0 28px rgba(243,112,33,.55)}
+
+  /* 3rd Dec 2026 ( Peter ) : Joker Purple, Hermes Orange and Joker Green in equal shares */
+  .stat.go{background:var(--green);border-color:var(--green)}
+  .stat.go .k,.stat.go .v,.stat.go .s{color:var(--deep)!important}.stat.go .k{font-weight:600}
+  .stat.pu{background:var(--purple);border-color:var(--purple)}
+  .stat.pu .k,.stat.pu .v,.stat.pu .s{color:#fff}.stat.pu .k{font-weight:600}
+  .stat.ca{border-color:var(--green)}.stat.ca .v{color:var(--green)}
+  .tiles .tile:nth-child(3n+1) i{color:var(--orange)}
+  .tiles .tile:nth-child(3n+2) i{color:var(--green)}
+  .tiles .tile:nth-child(3n) i{color:var(--purple-text)}
+  .tiles .tile:nth-child(3n+1){border-color:rgba(243,112,33,.45)}
+  .tiles .tile:nth-child(3n+2){border-color:rgba(61,190,41,.45)}
+  .tiles .tile:nth-child(3n){border-color:rgba(107,31,153,.7)}
+  .nrow .a button{color:var(--orange)}
+  .nrow{border-color:rgba(61,190,41,.45)}
+  .dock .clip{color:var(--green);border-color:var(--green)}
+  .dock .send{color:var(--orange);border-color:var(--orange)}
+  .hchips .send{color:var(--purple-text);border-color:var(--purple)}
 </style>
 </head>
 <body>
@@ -376,8 +394,8 @@ async function homeTop(box, aeraTmr, ql) {
   st.append(
     hStat('Today', ok(tod) ? String(tod.order_count) : '–', ok(tod) ? tod.total_boxes + ' Meals' : 'Orders', () => { setView('chat'); ask('What are today’s AERA orders and deliveries?'); }, 'go'),
     hStat('Need You', String(needN), voice ? voice + ' Voice Note' + (voice > 1 ? 's' : '') : people.size ? people.size + ' WhatsApp' : newN ? newN + ' New' : 'All Clear', () => openInbox(people.size ? 'held' : undefined), 'need'),
-    hStat('Tomorrow', ok(aeraTmr) ? String(aeraTmr.order_count) : '–', ok(aeraTmr) ? aeraTmr.total_boxes + ' Meals' : 'Orders', () => { setView('chat'); ask('How many AERA orders tomorrow, and what do we need to cook?'); }),
-    hStat('Calls', cs.data ? (cs.data.enabled ? 'On' : 'Off') : '–', cs.data && cs.data.enabled ? 'Nova Rings You' : 'Switched Off', () => openSettings()),
+    hStat('Tomorrow', ok(aeraTmr) ? String(aeraTmr.order_count) : '–', ok(aeraTmr) ? aeraTmr.total_boxes + ' Meals' : 'Orders', () => { setView('chat'); ask('How many AERA orders tomorrow, and what do we need to cook?'); }, 'pu'),
+    hStat('Calls', cs.data ? (cs.data.enabled ? 'On' : 'Off') : '–', cs.data && cs.data.enabled ? 'Nova Rings You' : 'Switched Off', () => openSettings(), 'ca'),
   );
   const tl = dEl('div', 'tiles');
   const tile = (icon, label, fn) => { const b = dEl('button', 'tile'); b.type = 'button'; b.append(dEl('i', '', icon), dEl('span', '', label)); b.onclick = fn; return b; };
