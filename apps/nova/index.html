@@ -284,7 +284,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261202-2250a';
+const NOVA_BUILD = 'b20261202-2340a';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -667,7 +667,7 @@ async function runBrain(body, typed) {
       if (ev.t !== 'say') dbg('brain ' + ev.t + (ev.error ? ' ' + ev.error : ''));
       if (fake) return; // 30th Nov 2026 : the transcriber repeated its own hint : nothing Nova says or does for it is shown, spoken or saved
       if (ev.t === 'heard' && fakeHeard(ev.heard)) { fake = true; dbg('dropped fake heard'); return; }
-      if (ev.t === 'heard') { heard = ev.heard; addMsg('me', ev.heard); if (!pendingFile && (RFQ && RFQ.need) || (COQ && COQ.need) || ((LMQ || INVQ || STQ) ? (OF_YES.test(heard) || OF_NO.test(heard)) : (LM_WORDS.test(heard) || INV_WORDS.test(heard) || RF_WORDS.test(heard) || CO_WORDS.test(heard) || ST_WORDS.test(heard)))) lmTaken = true; else if (!pendingFile && aeraAppFor(heard)) appTaken = true; else if (!pendingFile && OF && OF.plan && OF.savedAs && SUBMIT_WORDS.test(heard)) subTaken = true; else if (!pendingFile && previewWanted(heard)) prevTaken = true; else if (!pendingFile && (MAC_WORDS.test(heard) || macOn())) macTaken = true; }
+      if (ev.t === 'heard') { heard = ev.heard; addMsg('me', ev.heard); if (!pendingFile && (RFQ && RFQ.need) || (COQ && COQ.need) || ((LMQ || INVQ || STQ) ? (OF_YES.test(heard) || OF_NO.test(heard)) : (LM_WORDS.test(heard) || LB_WORDS.test(heard) || INV_WORDS.test(heard) || RF_WORDS.test(heard) || CO_WORDS.test(heard) || ST_WORDS.test(heard)))) lmTaken = true; else if (!pendingFile && aeraAppFor(heard)) appTaken = true; else if (!pendingFile && OF && OF.plan && OF.savedAs && SUBMIT_WORDS.test(heard)) subTaken = true; else if (!pendingFile && previewWanted(heard)) prevTaken = true; else if (!pendingFile && (MAC_WORDS.test(heard) || macOn())) macTaken = true; }
       else if (macTaken || prevTaken || subTaken || appTaken || lmTaken) { /* the Mac Helper / the preview answers this one */ }
       else if (ev.t === 'say') {
         if (said && (said.trim().endsWith(ev.text.trim()) || /^(okay|ok|got it|alright|好的|收到|baik)[^.!?。！？]{0,14}[.!。！]?$/i.test(ev.text.trim()))) return;  // one acknowledgement is enough
@@ -1197,6 +1197,36 @@ async function invStart(t, shown) {
     const el = novaSay('Which order, Boss?');
     if (el) msgBtns(el, os.map((o) => [o.order_no + ' · ' + o.customer + ' · ' + lmDay(o.date), () => invAsk(o)]));
   } catch (e) { addMsg('err', 'Couldn’t check the order: ' + (e.message || e)); } }
+// 2nd Dec 2026 : "Nova, print the macros stickers for tomorrow / for Terrence / 打印明天的贴纸" : opens the Kitchen Console's own
+// Edit Macros Labels window ( 40 × 60 mm, Phomemo M200 ). Boss checks and taps Print / Download there, so nothing prints by itself.
+const LB_WORDS = /\b(print|download|make)\b[^.?!]{0,40}\b(stickers?|labels?)\b|\bmacros?\s+(stickers?|labels?)\b|\bstickers?\b|贴纸|貼紙|标签|標籤|\bstiker\b|\blabel makanan\b/i;
+function lbUrl(v) { return 'https://aeramealprep.net/kitchen/?app=kc&novalabels=' + encodeURIComponent(v); }
+function lbOpen(v, what) { let w = null; try { w = window.open(lbUrl(v), '_blank'); } catch {}
+  const el = novaSay(w ? 'Opening the Macros Labels for ' + what + ' in the Kitchen Console, Boss. Check them, then tap Print or Download.' : 'Tap to open the Macros Labels for ' + what + ', Boss.');
+  if (el && !w) msgBtns(el, [['Open Macros Labels', () => window.open(lbUrl(v), '_blank'), true]]); }
+function lbDate(t) {
+  const d = new Date(Date.now() + 8 * 3600e3); const add = (n) => new Date(d.getTime() + n * 864e5).toISOString().slice(0, 10);
+  if (/day after tomorrow|后天|後天|lusa/i.test(t)) return add(2);
+  if (/tomorrow|明天|esok/i.test(t)) return add(1);
+  if (/today|tonight|今天|今日|hari ini/i.test(t)) return add(0);
+  const m = /(\d{4}-\d{2}-\d{2})/.exec(t); return m ? m[1] : '';
+}
+async function lbStart(t, shown) {
+  if (t && !shown) meSay(t);
+  const no = (/(AK|AERA)-[A-Z0-9-]+/i.exec(t) || [])[0];
+  const date = no ? '' : lbDate(t);
+  const name = no || date ? '' : String(t).replace(LB_WORDS, ' ').replace(/\b(nova|please|print|download|make|macros?|stickers?|labels?|the|for|of|order|orders|all|now|help me|can you|out)\b|帮我|幫我|打印|印|给|的|订单|一下|吧|啦|贴纸|標籤|标签/gi, ' ').replace(/[,，.。!?！？]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (date) return lbOpen('date:' + date, lmDay(date) + '’s orders');
+  if (!no && name.length < 2) { const el = novaSay('Which day or which order, Boss?'); if (el) msgBtns(el, [['Today', () => lbOpen('date:' + lbDate('today'), 'today’s orders')], ['Tomorrow', () => lbOpen('date:' + lbDate('tomorrow'), 'tomorrow’s orders'), true]]); return; }
+  try { const j = await jobsCall({ action: 'order_find', query: no || name });
+    if (!j.ok) { novaSay('Boss, ' + (j.error || 'I couldn’t check the order') + '.'); return; }
+    const os = j.orders || [];
+    if (!os.length) { novaSay('Boss, I can’t see an order' + (no ? ' ' + no : ' for ' + name) + '.'); return; }
+    const go = (o) => lbOpen(o.id, o.order_no + ', ' + o.customer);
+    if (os.length === 1) return go(os[0]);
+    const el = novaSay('Which order, Boss?');
+    if (el) msgBtns(el, os.map((o) => [o.order_no + ' · ' + o.customer + ' · ' + lmDay(o.date), () => go(o)]));
+  } catch (e) { addMsg('err', 'Couldn’t check the order: ' + (e.message || e)); } }
 // 1st Dec 2026 : "Nova, refund Terrence RM 50, bank transfer, wrong meal" : records the Refund on the Order ( the Order page's ↩ Refund… ). No money moves.
 const RF_WORDS = /\brefund|退款|退钱|退錢|bayar balik/i;
 const RF_VIA = [['bank', /bank|transfer|网银|轉帳|转账|banking|maybank|duitnow/i, 'Bank Transfer'], ['cash', /cash|现金|現金|tunai/i, 'Cash'], ['stripe', /stripe/i, 'Stripe'], ['billplz', /billplz|chip|fpx/i, 'Billplz'], ['points', /points?|积分|積分|mata/i, 'AERA Points']];
@@ -1291,6 +1321,7 @@ function lmTry(t, shown) {
   if (RFQ && RFQ.need === 'confirm') { if (OF_YES.test(t)) { if (!shown) meSay(t); rfSave(); return true; } if (OF_NO.test(t)) { if (!shown) meSay(t); RFQ = null; novaSay('OK Boss, nothing recorded.'); return true; } }
   else if (RFQ && RFQ.need) { if (!shown) meSay(t); if (/^\s*(stop|cancel refund|算了|不用了)\b/i.test(t)) { RFQ = null; novaSay('OK Boss, nothing recorded.'); return true; } rfFill(t); rfNext(); return true; }
   if (RF_WORDS.test(t) && !/\b(how many|list|which|total)\b|多少|哪些/i.test(t)) { rfStart(t, shown); return true; }
+  if (LB_WORDS.test(t) && !/\b(how many|list|which)\b|多少|哪些/i.test(t)) { lbStart(t, shown); return true; }
   if (INVQ && OF_YES.test(t)) { if (!shown) meSay(t); const x = INVQ; INVQ = null; invGo(x); return true; }
   if (INVQ && OF_NO.test(t)) { if (!shown) meSay(t); INVQ = null; novaSay('OK Boss, no Invoice.'); return true; }
   if (INV_WORDS.test(t) && !/\b(how many|list|which|unpaid|paid\?)\b|多少|哪些/i.test(t)) { invStart(t, shown); return true; }
@@ -1353,7 +1384,7 @@ async function onLive(me, ev) {
       me.heard[ev.item_id] = t;
       if (t) { const lg = bossLang(t); if (lg && lg !== me.lang) { me.lang = lg; liveSend(me, { type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: 'NOVA APP NOTE: ' + LANG_NOTE[lg] }] } }); } }
       if (me.hold) { const b = me.bubbles[ev.item_id]; if (b) b.remove(); if (t) liveLocal(me, t); break; }
-      if (t && !pendingFile && (RFQ && RFQ.need) || (COQ && COQ.need) || ((LMQ || INVQ || STQ) ? (OF_YES.test(t) || OF_NO.test(t)) : (LM_WORDS.test(t) || INV_WORDS.test(t) || RF_WORDS.test(t) || CO_WORDS.test(t) || ST_WORDS.test(t)))) { liveSend(me, { type: 'response.cancel' }); const b = me.bubbles[ev.item_id]; if (b) b.remove(); if (lmTry(t)) break; }
+      if (t && !pendingFile && (RFQ && RFQ.need) || (COQ && COQ.need) || ((LMQ || INVQ || STQ) ? (OF_YES.test(t) || OF_NO.test(t)) : (LM_WORDS.test(t) || LB_WORDS.test(t) || INV_WORDS.test(t) || RF_WORDS.test(t) || CO_WORDS.test(t) || ST_WORDS.test(t)))) { liveSend(me, { type: 'response.cancel' }); const b = me.bubbles[ev.item_id]; if (b) b.remove(); if (lmTry(t)) break; }
       if (t && !pendingFile && aeraAppFor(t)) { liveSend(me, { type: 'response.cancel' }); const b = me.bubbles[ev.item_id]; if (b) b.remove(); openAeraApp(t); break; }
       if (t && !pendingFile && OF && OF.plan && OF.savedAs && SUBMIT_WORDS.test(t)) { liveSend(me, { type: 'response.cancel' }); const b = me.bubbles[ev.item_id]; if (b) b.remove(); if (reopenedSubmit(t)) break; }
       if (t && !pendingFile && previewWanted(t)) { liveSend(me, { type: 'response.cancel' }); const b = me.bubbles[ev.item_id]; if (b) b.remove(); previewShow(t); break; }
