@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-  :root{--bg:#070B14;--card:#0F1626;--line:#1B2740;--text:#E6EDF7;--muted:#8A97AD;--purple:#8A2BE2;--purple-text:#B57BFF;--ring1:#2A1250;--ring2:#4B1C86;--orange:#F37021}
+  :root{--bg:#070B14;--card:#0F1626;--line:#1B2740;--text:#E6EDF7;--muted:#8A97AD;--purple:#6B1F99;--purple-text:#A35BD6;--ring1:#2A0F3D;--ring2:#4A1A6B;--orange:#F37021;--green:#3DBE29;--deep:#3D0A78}
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
   .app{max-width:480px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;gap:18px;padding:calc(env(safe-area-inset-top) + 28px) 20px calc(env(safe-area-inset-bottom) + 24px)}
@@ -26,9 +26,9 @@
   .orb-wrap{display:flex;flex-direction:column;align-items:center;gap:12px;padding:6px 0}
   .r1{width:172px;height:172px;border-radius:50%;border:1px solid var(--ring1);display:flex;align-items:center;justify-content:center}
   .r2{width:134px;height:134px;border-radius:50%;border:1px solid var(--ring2);display:flex;align-items:center;justify-content:center}
-  .orb{width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#E2C6FF 0%,#8A2BE2 38%,#3D0A78 100%);box-shadow:0 0 48px rgba(138,43,226,.6);transition:transform .3s}
+  .orb{width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#E2C6FF 0%,#6B1F99 38%,#3D0A78 100%);box-shadow:0 0 48px rgba(107,31,153,.6);transition:transform .3s}
   .listening .orb{animation:pulse 1s ease-in-out infinite}
-  .thinking .orb{animation:spin 1.4s linear infinite;background:conic-gradient(from 0deg,#3D0A78,#8A2BE2,#E2C6FF,#8A2BE2,#3D0A78)}
+  .thinking .orb{animation:spin 1.4s linear infinite;background:conic-gradient(from 0deg,#3D0A78,#6B1F99,#E2C6FF,#6B1F99,#3D0A78)}
   .speaking .orb{animation:pulse .5s ease-in-out infinite}
   .listening .r2,.speaking .r2{border-color:var(--orange)}
   @keyframes pulse{50%{transform:scale(1.12)}}
@@ -60,12 +60,12 @@
   .rev table{width:100%;border-collapse:collapse;font-size:13px}
   .rev td{border-top:1px solid var(--line);padding:6px 4px;vertical-align:top}
   .rev .tag{font-size:11px;font-weight:700;text-transform:uppercase}
-  .rev .keep{color:#4CC38A}.rev .trial{color:var(--orange)}.rev .drop{color:#FF5C5C}.rev .ask{color:var(--purple-text)}
+  .rev .keep{color:#3DBE29}.rev .trial{color:var(--orange)}.rev .drop{color:#FF5C5C}.rev .ask{color:var(--purple-text)}
   .rev .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
   .rev .btns button{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--ring2);background:none;color:var(--purple-text);font:inherit;font-weight:600;cursor:pointer}
   .bar input{flex:1;min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:0 14px;font:inherit;font-size:15px}
   .send{min-width:48px;min-height:48px;border-radius:14px;border:1px solid var(--ring2);background:none;color:var(--purple-text);font:inherit;font-weight:600;cursor:pointer}
-  .mic{width:72px;height:72px;border-radius:50%;border:0;background:var(--purple);display:flex;align-items:center;justify-content:center;box-shadow:0 0 28px rgba(138,43,226,.55);cursor:pointer;flex:none}
+  .mic{width:72px;height:72px;border-radius:50%;border:0;background:var(--purple);display:flex;align-items:center;justify-content:center;box-shadow:0 0 28px rgba(107,31,153,.55);cursor:pointer;flex:none}
   .listening .mic{background:var(--orange);box-shadow:0 0 28px rgba(243,112,33,.55)}
   .center{display:flex;justify-content:center}
   .dash{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -80,7 +80,7 @@
   .dcard .tick{flex:none;width:20px;height:20px;border-radius:6px;border:1.5px solid var(--muted);background:none;padding:0;cursor:pointer;color:var(--orange);font-size:13px;line-height:17px}
   .dcard .tag{display:inline-block;margin-bottom:2px;font-size:9px;letter-spacing:1px;border-radius:6px;padding:2px 5px;background:var(--line);color:var(--muted)}
   .dcard .tag.aera{background:rgba(243,112,33,.15);color:var(--orange)}
-  .dcard .tag.alphas{background:rgba(138,43,226,.18);color:var(--purple-text)}
+  .dcard .tag.alphas{background:rgba(107,31,153,.18);color:var(--purple-text)}
   #main.dashmode #log,#main.dashmode #orbWrap,#main.dashmode #fileChip{display:none!important}
   #main:not(.dashmode) #dash{display:none}
   .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px}
@@ -147,6 +147,55 @@
   .vplay{background:none;border:0;color:var(--purple-text);font-size:18px;cursor:pointer;padding:6px;min-width:36px;min-height:36px}
   .vrow{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;align-items:center;gap:8px;background:var(--card)}
   .vrow select{flex:1;min-width:0;background:var(--bg);color:var(--purple-text);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;font-size:13px}
+
+  /* 2nd Dec 2026 : Command Center home + pinned bottom dock ( type bar + mic stay above every form and sheet ) */
+  .app{padding-bottom:calc(env(safe-area-inset-bottom) + 104px)}
+  .dock{position:fixed;left:0;right:0;bottom:0;z-index:90;background:rgba(7,11,20,.97);border-top:1px solid var(--line);padding:10px 14px calc(env(safe-area-inset-bottom) + 10px)}
+  .dock .din{max-width:480px;margin:0 auto;display:flex;gap:10px;align-items:center}
+  .dock .bar{flex:1;min-width:0}
+  .dock .mic{width:60px;height:60px}
+  .vsheet .in{padding-bottom:130px}
+  .cform{padding-bottom:calc(env(safe-area-inset-bottom) + 100px)}
+  #inboxSheet{padding-bottom:100px!important}
+  .hchips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .hchips .send{min-height:32px;font-size:12px;padding:0 12px;border-radius:999px}
+  .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;grid-column:1/-1}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:left;color:var(--text);font:inherit;cursor:pointer;min-width:0}
+  .stat .k{font-size:12px;color:var(--muted)}
+  .stat .v{font-family:'Space Grotesk',sans-serif;font-size:26px;font-weight:600;margin-top:2px}
+  .stat .s{font-size:12px;color:var(--muted)}
+  .stat.go .v{color:var(--green)}
+  .stat.need{background:var(--orange);border-color:var(--orange)}
+  .stat.need .k,.stat.need .v,.stat.need .s{color:var(--deep)}
+  .stat.need .k{font-weight:600}
+  .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;grid-column:1/-1}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:left;color:var(--text);font:inherit;font-size:14px;cursor:pointer;min-height:48px;display:flex;align-items:center;gap:8px}
+  .tile i{font-style:normal;color:var(--purple-text);font-size:16px}
+  .needl{grid-column:1/-1;display:flex;flex-direction:column;gap:8px}
+  .nrow{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:14px}
+  .nrow .t{color:var(--muted);font-size:13px;margin-top:8px;line-height:1.4}
+  .nrow .a{display:flex;gap:14px;margin-top:8px}
+  .nrow .a button{background:none;border:0;color:var(--purple-text);font:inherit;font-weight:600;cursor:pointer;padding:0;min-height:32px}
+  .live{color:var(--green)}
+  .dock.listening .mic{background:var(--orange);box-shadow:0 0 28px rgba(243,112,33,.55)}
+
+  /* 3rd Dec 2026 ( Peter ) : Joker Purple, Hermes Orange and Joker Green in equal shares */
+  .stat.go{background:var(--green);border-color:var(--green)}
+  .stat.go .k,.stat.go .v,.stat.go .s{color:var(--deep)!important}.stat.go .k{font-weight:600}
+  .stat.pu{background:var(--purple);border-color:var(--purple)}
+  .stat.pu .k,.stat.pu .v,.stat.pu .s{color:#fff}.stat.pu .k{font-weight:600}
+  .stat.ca{border-color:var(--green)}.stat.ca .v{color:var(--green)}
+  .tiles .tile:nth-child(3n+1) i{color:var(--orange)}
+  .tiles .tile:nth-child(3n+2) i{color:var(--green)}
+  .tiles .tile:nth-child(3n) i{color:var(--purple-text)}
+  .tiles .tile:nth-child(3n+1){border-color:rgba(243,112,33,.45)}
+  .tiles .tile:nth-child(3n+2){border-color:rgba(61,190,41,.45)}
+  .tiles .tile:nth-child(3n){border-color:rgba(107,31,153,.7)}
+  .nrow .a button{color:var(--orange)}
+  .nrow{border-color:rgba(61,190,41,.45)}
+  .dock .clip{color:var(--green);border-color:var(--green)}
+  .dock .send{color:var(--orange);border-color:var(--orange)}
+  .hchips .send{color:var(--purple-text);border-color:var(--purple)}
 </style>
 </head>
 <body>
@@ -231,7 +280,7 @@
     <form class="bar" id="typeForm">
       <button class="clip" type="button" id="clipBtn" aria-label="Attach a PDF or image">📎</button>
       <input type="file" id="fileIn" accept="application/pdf,image/png,image/jpeg,image/webp" hidden>
-      <input id="typed" placeholder="Or type to Nova…" autocomplete="off" aria-label="Message to Nova">
+      <input id="typed" placeholder="Type To Nova…" autocomplete="off" aria-label="Message to Nova">
       <button class="send" type="submit" aria-label="Send">→</button>
     </form>
     <div class="center" style="gap:18px;align-items:center">
@@ -284,7 +333,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261203-0005a';
+const NOVA_BUILD = 'b20261203-0010b';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -313,10 +362,64 @@ function setView(v) {
   const dash = v === 'dash';
   if ($('main').classList.contains('dashmode') === dash) return;
   $('main').classList.toggle('dashmode', dash);
-  $('viewBtn').textContent = dash ? 'Chat' : 'Dashboard';
+  $('viewBtn').textContent = dash ? 'Chat' : 'Home';
   if (dash) renderDash(); else { const l = $('log'); setTimeout(() => { l.scrollTop = l.scrollHeight; l.lastElementChild?.scrollIntoView({ block: 'end' }); }, 50); }
 }
 $('viewBtn').addEventListener('click', () => setView($('main').classList.contains('dashmode') ? 'chat' : 'dash'));
+// 2nd Dec 2026 ( Peter ) : the type bar and the mic live in a dock pinned to the bottom, above every form, sheet and pop-up,
+// so he can always talk to Nova. Listening and Voice move up under the date.
+(function () {
+  const d = document.createElement('div'); d.className = 'dock'; d.id = 'dock';
+  const inn = document.createElement('div'); inn.className = 'din'; d.appendChild(inn); document.body.appendChild(d);
+  const oldRow = $('mic').parentElement; inn.append($('typeForm'), $('mic'));
+  const hc = document.createElement('div'); hc.className = 'hchips'; const lv = dEl('span', 'live', '\u25CF Live'); lv.style.cssText = 'font-size:12px;align-self:center'; hc.append(lv, $('handsFree'), $('engine')); $('date').after(hc);
+  if (oldRow && !oldRow.children.length) oldRow.hidden = true;
+  const sync = () => { d.hidden = $('main').hidden; ['listening', 'thinking', 'speaking'].forEach((c) => d.classList.toggle(c, app.classList.contains(c))); };
+  sync(); new MutationObserver(sync).observe($('main'), { attributes: true, attributeFilter: ['hidden'] }); new MutationObserver(sync).observe(app, { attributes: true, attributeFilter: ['class'] });
+})();
+// 2nd Dec 2026 ( Peter ) : Command Center home : four live numbers, six job buttons, and who needs him
+function hStat(k, v, s2, fn, cls) { const b = dEl('button', 'stat' + (cls ? ' ' + cls : '')); b.type = 'button'; b.append(dEl('div', 'k', k), dEl('div', 'v', v), dEl('div', 's', s2 || '')); b.onclick = fn; return b; }
+async function homeTop(box, aeraTmr, ql) {
+  const [tod, held, unread, cs] = await Promise.all([
+    brainCall({ mode: 'tool', name: 'get_aera_orders', args: { from: klDay(0), to: klDay(0) } }).then((j) => JSON.parse(j.output)).catch(() => null),
+    sb.from('nova_wa_unread').select('wa_id,line,phone,who,text,created_at').eq('status', 'held').order('created_at', { ascending: false }).limit(40),
+    sb.from('nova_wa_unread').select('wa_id').is('read_at', null).neq('status', 'held').limit(100),
+    sb.from('nova_call_settings').select('enabled').eq('id', 1).maybeSingle(),
+  ]);
+  const people = new Map(); for (const r of (held.data || [])) if (!people.has(r.phone)) people.set(r.phone, r);
+  const newN = (unread.data || []).length, needN = people.size + newN + ql.length;
+  const voice = [...people.values()].filter((r) => /^\[audio\]/.test(r.text || '')).length;
+  const ok = (x) => x && !x.error;
+  const st = dEl('div', 'stats');
+  st.append(
+    hStat('Today', ok(tod) ? String(tod.order_count) : '–', ok(tod) ? tod.total_boxes + ' Meals' : 'Orders', () => { setView('chat'); ask('What are today’s AERA orders and deliveries?'); }, 'go'),
+    hStat('Need You', String(needN), voice ? voice + ' Voice Note' + (voice > 1 ? 's' : '') : people.size ? people.size + ' WhatsApp' : newN ? newN + ' New' : 'All Clear', () => openInbox(people.size ? 'held' : undefined), 'need'),
+    hStat('Tomorrow', ok(aeraTmr) ? String(aeraTmr.order_count) : '–', ok(aeraTmr) ? aeraTmr.total_boxes + ' Meals' : 'Orders', () => { setView('chat'); ask('How many AERA orders tomorrow, and what do we need to cook?'); }, 'pu'),
+    hStat('Calls', cs.data ? (cs.data.enabled ? 'On' : 'Off') : '–', cs.data && cs.data.enabled ? 'Nova Rings You' : 'Switched Off', () => openSettings(), 'ca'),
+  );
+  const tl = dEl('div', 'tiles');
+  const tile = (icon, label, fn) => { const b = dEl('button', 'tile'); b.type = 'button'; b.append(dEl('i', '', icon), dEl('span', '', label)); b.onclick = fn; return b; };
+  tl.append(
+    tile('▶', 'Morning Brief', () => { try { unlockVoice(); } catch {} setView('chat'); playBrief().catch((e) => addMsg('err', 'Couldn’t play the brief: ' + (e.message || e))); }),
+    tile('\u{1F3F7}', 'Macros Stickers', () => { setView('chat'); lbStart('print macros stickers', true); }),
+    tile('\u{1F69A}', 'Lalamove', () => { setView('chat'); lmStart('book lalamove', true); }),
+    tile('\u{1F9FE}', 'Invoice', () => { setView('chat'); novaSay('Whose order is the Invoice for, Boss?'); $('typed').value = 'Invoice for '; $('typed').focus(); }),
+    tile('＋', 'New Order', () => orderForm()),
+    tile('▦', 'AERA Apps', () => { setView('chat'); const el = novaSay('Which app, Boss?'); if (el) msgBtns(el, AERA_APPS.map((a) => ['Open ' + a[0], () => window.open(a[2], '_blank')])); }),
+  );
+  box.append(st, tl);
+  const list = [...people.values()].slice(0, 3);
+  if (list.length) {
+    const nl = dEl('div', 'needl');
+    for (const r of list) {
+      const c = dEl('div', 'nrow'); const nm = dEl('b', '', (r.who || r.phone) + ' ' + (r.line === 'hotline' ? 'Hotline' : '013')); nm.style.fontWeight = '600';
+      const txt = String(r.text || '').replace(/^\[audio\]\s*/, '\u{1F3A4} Voice Note \u00b7 ').replace(/^\[image\]\s*/, '\u{1F5BC} Photo \u00b7 ').replace(/^\[(document|video|sticker|contacts)\]\s*/, (m, k) => k.charAt(0).toUpperCase() + k.slice(1) + ' \u00b7 ').replace(/\(content: (Voice note says: |Image: |PDF: )?/, '').replace(/\)\s*$/, '');
+      const a = dEl('div', 'a'); const rb = dEl('button', '', 'Reply'); rb.type = 'button'; rb.onclick = () => openInbox('held'); a.append(rb);
+      c.append(nm, dEl('div', 't', txt.slice(0, 140)), a); nl.append(c);
+    }
+    box.append(nl);
+  }
+}
 function dEl(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function dCard(title, small, wide) {
   const c = dEl('div', 'dcard' + (wide ? ' wide' : '')); const h = dEl('div', 'dh'); h.append(dEl('span', '', title)); const sm = dEl('small', '', small || ''); h.append(sm); c.append(h); c._small = sm; return c;
@@ -337,10 +440,11 @@ async function renderDash() {
       brainCall({ mode: 'tool', name: 'get_aera_orders', args: { from: tmr, to: tmr } }).then((j) => JSON.parse(j.output)).catch(() => null),
     ]);
     box.textContent = '';
+    try { await homeTop(box, aera, queue.data || []); } catch (e) { dbg('home top ' + (e.message || e)); }
     // Today (iPhone Calendar)
-    const c1 = dCard('\u{1F4C5} Today', 'iPhone Calendar', true);
+    const c1 = dCard('\u{1F4C5} Calendar', 'iPhone Calendar', true);
     const ev = (cal.data || []);
-    if (!ev.length) c1.append(dEl('div', 'dm', 'Nothing in the next 3 days.'));
+    if (!ev.length) c1.append(dEl('div', 'dm', 'Nothing In The Next 3 Days.'));
     for (const e of ev) {
       const d = klFmt(e.start_at, { year: 'numeric', month: '2-digit', day: '2-digit' }).split('/').reverse().join('-');
       const when = (d === today ? '' : d === tmr ? 'Tmr ' : klFmt(e.start_at, { weekday: 'short' }) + ' ') + (e.all_day ? 'All day' : klFmt(e.start_at, { hour: 'numeric', minute: '2-digit', hour12: true }));
@@ -379,12 +483,12 @@ async function renderDash() {
       c4.append(dEl('div', 'dm', aera.total_boxes + ' meals \u00b7 RM ' + Number(aera.total_sales_rm || 0).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + (un ? ' \u00b7 ' + un + ' unpaid' : '')));
     }
     c4.onclick = () => { setView('chat'); ask('How many AERA orders tomorrow, and what do we need to cook?'); };
-    box.append(c4);
+    // 2nd Dec 2026 : tomorrow now sits in the Tomorrow card at the top
     // Waiting for you
     const ql = queue.data || [];
     if (ql.length) {
       const c5 = dEl('button', 'dcard wide'); c5.type = 'button';
-      const h5 = dEl('div', 'dh'); h5.append(dEl('span', '', '\u{1F4E4} Waiting for you'), dEl('small', '', String(ql.length))); c5.append(h5);
+      const h5 = dEl('div', 'dh'); h5.append(dEl('span', '', '\u{1F4E4} Waiting For You'), dEl('small', '', String(ql.length))); c5.append(h5);
       for (const q of ql) { const a = q.action || {}; c5.append(dEl('div', 'dr', (a.type === 'voice' ? 'Voice note to ' : 'WhatsApp to ') + (a.to_name || a.to || '?') + ' \u2014 tap to confirm')); }
       c5.onclick = () => setView('chat');
       box.append(c5);
@@ -422,7 +526,7 @@ async function showScreen() {
   if (session) { loadVoiceProfile(); loadHistory().finally(() => setTimeout(showQueue, 300)); renderDash(); }
   if (session) {
     const h = new Date().toLocaleString('en-MY', { timeZone: 'Asia/Kuala_Lumpur', hour: 'numeric', hour12: false });
-    const part = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+    const part = h < 12 ? 'Good Morning' : h < 18 ? 'Good Afternoon' : 'Good Evening';
     $('greet').textContent = part + ', Boss';
     const d = new Date();
     const day = d.getDate();
@@ -3134,6 +3238,17 @@ async function inboxCount() {
   } catch {}
 }
 setInterval(() => { if (document.visibilityState === 'visible') inboxCount(); }, 10000); setTimeout(inboxCount, 2500);
+// 3rd Dec 2026 ( Peter ) : WhatsApp in Nova updates the moment anything changes ( Supabase realtime ), not every 10 seconds
+try {
+  let rtT = null;
+  sb.channel('nova-wa-live').on('postgres_changes', { event: '*', schema: 'public', table: 'nova_wa_unread' }, () => {
+    clearTimeout(rtT); rtT = setTimeout(() => {
+      inboxCount();
+      const o = document.getElementById('inboxSheet'); if (o && !o.hidden && !o.querySelector('textarea')) openInbox();
+      if ($('main').classList.contains('dashmode') && !$('main').hidden) { dashAt = 0; renderDash(); }
+    }, 300);
+  }).subscribe();
+} catch (e) { dbg('realtime ' + (e.message || e)); }
 // 2nd Dec 2026 : the WhatsApp inbox refreshes itself while it is open ( new messages appear without closing it ), unless Boss is typing a reply
 setInterval(() => { const o = document.getElementById('inboxSheet'); if (o && !o.hidden && document.visibilityState === 'visible' && !o.querySelector('textarea')) openInbox(); }, 10000);
 async function openInbox(tab) {
