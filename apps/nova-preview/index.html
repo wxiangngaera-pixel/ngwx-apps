@@ -3353,9 +3353,19 @@ async function playBrief(id) {
   const { data } = await q; const m = data && data[0];
   setView('chat');
   if (!m) { addMsg('nova', 'No Morning brief yet today, Boss.'); return; }
-  const say = String(m.content).replace(/^Morning brief\n/, '').replace(/^• /gm, '');
-  const el = addMsg('nova', String(m.content).replace(/^Morning brief\n/, '\u2600\ufe0f Morning brief\n'));
-  if (el) msgBtns(el, [['\u25b6 Play brief', () => { unlockVoice(); speak(say); }, true]]);
+  const say = String(m.content).replace(/^(Morning brief|End of Day report)\n/, '').replace(/^• /gm, '');
+  const el = addMsg('nova', String(m.content).replace(/^Morning brief\n/, '\u2600\ufe0f Morning Brief\n').replace(/^End of Day report\n/, '\u{1F319} End Of Day Report\n'));
+  if (el) msgBtns(el, [['\u25b6 Play', () => playAloud(say), true]]);
+}
+// 3rd Dec 2026 : "Play" read the brief / End of Day report out loud. It used to start listening again ( and a live call ) before the long
+// read-out had even loaded, which cut it off. Now it plays line by line and only then goes back to listening; in a live call the live voice reads it.
+function playAloud(text) {
+  unlockVoice();
+  if (live) { liveSay('Read this out to Boss exactly as written, nothing else:\n' + text); return; }
+  novaHush();
+  const parts = String(text).split(/\n+/).map((x) => x.trim()).filter(Boolean);
+  let left = parts.length; if (!left) return;
+  parts.forEach((line) => cloudSay(line, replyLang(line), () => { if (--left <= 0) setState(null, 'Tap the mic to talk'); }));
 }
 function openFromPush(u) {
   try { const p = new URL(u, location.href).searchParams;
