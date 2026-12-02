@@ -284,7 +284,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261201-1120a';
+const NOVA_BUILD = 'b20261202-2250a';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -3284,6 +3284,81 @@ async function pushTest() {
   const r = await fetch(SUPABASE_URL + '/functions/v1/nova-push', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + (session?.access_token || '') }, body: JSON.stringify({ kind: 'test', id: String(Date.now()) }) });
   const j = await r.json().catch(() => ({})); if (!r.ok || !j.sent) addMsg('err', 'Test notification didn’t go out' + (j.error ? ': ' + j.error : j.note ? ': ' + j.note : ''));
 }
+// ---- 2nd Dec 2026 : Phone calls ( Nova rings Boss's 013 from the AERA Hotline; nova-call + nova_call_settings ) ----
+let CALLS = null; // { enabled, start_hour, end_hour, max_per_day }
+const hr12 = (h) => (h % 12 || 12) + (h < 12 || h === 24 ? ' AM' : ' PM');
+async function callsLoad() { const { data } = await sb.from('nova_call_settings').select('*').eq('id', 1).maybeSingle(); CALLS = data || null; return CALLS; }
+async function callsSet(patch) {
+  const { data, error } = await sb.from('nova_call_settings').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', 1).select('*').maybeSingle();
+  if (error || !data) { addMsg('err', 'Couldn’t save the call setting' + (error ? ': ' + error.message : '')); return false; }
+  CALLS = data; return true;
+}
+async function callNow(btn) {
+  const v = btn.querySelector('.v');
+  if (!btn.classList.contains('armed')) { btn.classList.add('armed'); v.textContent = 'Tap again to call'; setTimeout(() => { if (btn.classList.contains('armed')) { btn.classList.remove('armed'); v.textContent = 'Call ›'; } }, 4000); return; }
+  btn.classList.remove('armed'); v.textContent = 'Calling…';
+  const { data: { session } } = await sb.auth.getSession();
+  const r = await fetch(SUPABASE_URL + '/functions/v1/nova-call', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + (session?.access_token || '') }, body: JSON.stringify({ action: 'ring' }) });
+  const j = await r.json().catch(() => ({}));
+  if (j.rang) { v.textContent = 'Ringing your 013'; v.style.color = '#22a861'; }
+  else { v.textContent = 'Call ›'; addMsg('err', 'Nova couldn’t call: ' + (/compliance profile/i.test(j.error || '') ? 'Twilio hasn’t approved your business profile yet.' : (j.error || 'unknown error'))); }
+}
+function pickPage(title, note, options, current, onPick) {
+  setHead(title, true);
+  const body = $('setBody'); body.innerHTML = '';
+  const g = sel('div', 'sgroup');
+  options.forEach(([val, label]) => g.appendChild(row(val === current ? '✓' : '　', label, '', async () => { if (await onPick(val)) renderSettingsHome(); }, '')));
+  body.appendChild(g);
+  if (note) { const n = sel('div', 'note', note); n.style.marginTop = '10px'; body.appendChild(n); }
+}
+function renderCallHours() {
+  const c = CALLS || { start_hour: 9, end_hour: 21 };
+  setHead('Calling hours', true);
+  const body = $('setBody'); body.innerHTML = '';
+  const mk = (label, val, from, to) => {
+    const w = sel('label', 'sitem'); w.style.display = 'flex'; w.style.justifyContent = 'space-between'; w.style.alignItems = 'center';
+    w.appendChild(sel('span', '', label));
+    const s = document.createElement('select'); s.style.cssText = 'font-size:16px;padding:6px;border-radius:8px';
+    for (let h = from; h <= to; h++) { const o = document.createElement('option'); o.value = h; o.textContent = hr12(h); if (h === val) o.selected = true; s.appendChild(o); }
+    w.appendChild(s); return [w, s];
+  };
+  const [w1, s1] = mk('From', c.start_hour, 6, 22), [w2, s2] = mk('Until', c.end_hour, 7, 24);
+  const list = sel('div', 'slist'); list.append(w1, w2); body.appendChild(list);
+  const save = sel('button', 'srow', 'Save'); save.type = 'button'; save.style.justifyContent = 'center'; save.style.color = 'var(--orange)';
+  const err = sel('div', 'note', 'Nova only rings you between these times. “Call me now” works any time.');
+  save.addEventListener('click', async () => {
+    const a = Number(s1.value), b = Number(s2.value);
+    if (b <= a) { err.textContent = '“Until” must be later than “From”.'; err.style.color = 'var(--red, #d33)'; return; }
+    if (await callsSet({ start_hour: a, end_hour: b })) renderSettingsHome();
+  });
+  const g = sel('div', 'sgroup'); g.style.marginTop = '14px'; g.appendChild(save); body.appendChild(g);
+  err.style.marginTop = '10px'; body.appendChild(err);
+}
+async function renderRecentCalls() {
+  setHead('Recent calls', true);
+  const body = $('setBody'); body.innerHTML = '';
+  const [{ data: calls }, { data: sent }] = await Promise.all([
+    sb.from('nova_calls').select('sid,kind,wa_ids,status,error,created_at').neq('kind', 'test').order('created_at', { ascending: false }).limit(20),
+    sb.from('nova_call_replies').select('call_sid').eq('status', 'sent').not('call_sid', 'is', null),
+  ]);
+  const nSent = {}; (sent || []).forEach((r) => { nSent[r.call_sid] = (nSent[r.call_sid] || 0) + 1; });
+  const list = sel('div', 'slist');
+  (calls || []).forEach((c) => {
+    const d = new Date(c.created_at), today = new Date().toDateString() === d.toDateString();
+    const when = (today ? 'Today ' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ') + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    const people = (c.wa_ids || []).length ? ' · ' + (c.wa_ids || []).length + ' message' + ((c.wa_ids || []).length === 1 ? '' : 's') : '';
+    const old = Date.now() - d.getTime() > 120000;
+    let st, col = 'var(--muted)';
+    if (c.status === 'failed') { st = /compliance/i.test(c.error || '') ? 'Not placed · Twilio not approved yet' : 'Not placed · ' + (c.error || 'error').slice(0, 60); col = 'var(--orange)'; }
+    else if (c.status === 'done' || c.status === 'talking') { const n = nSent[c.sid] || 0; st = 'Answered' + (n ? ' · ' + n + ' repl' + (n === 1 ? 'y' : 'ies') + ' sent' : ''); }
+    else if (old) { st = 'Missed'; col = 'var(--orange)'; }
+    else st = 'Ringing…';
+    const it = sel('div', 'sitem'); it.appendChild(sel('div', '', when + people + (c.kind === 'manual' ? ' · you asked' : '')));
+    const s = sel('div', '', st); s.style.cssText = 'font-size:13px;color:' + col; it.appendChild(s); list.appendChild(it);
+  });
+  if (!(calls || []).length) list.appendChild(sel('div', 'note', 'No calls yet.'));
+  body.appendChild(list);
+}
 async function renderSettingsHome() {
   setHead('Settings', false);
   const body = $('setBody'); body.innerHTML = '';
@@ -3296,6 +3371,20 @@ async function renderSettingsHome() {
   const g2 = sel('div', 'sgroup');
   g2.append(row('📤', 'Prepared messages', nq + ' ›', renderWaiting, nq ? 'var(--orange)' : ''));
   body.appendChild(g2);
+  // Phone calls ( 2nd Dec 2026 )
+  const [cs, nCalls] = await Promise.all([callsLoad().catch(() => null), count('nova_calls', (q) => q.neq('kind', 'test')).catch(() => 0)]);
+  body.appendChild(sel('div', 'sec', 'PHONE CALLS'));
+  const gc = sel('div', 'sgroup');
+  const callBtn = row('📲', 'Call me now', 'Call ›', () => callNow(callBtn), 'var(--orange)');
+  gc.append(
+    row('📞', 'Nova calls me', cs == null ? '…' : cs.enabled ? 'On' : 'Off', async () => { if (cs && await callsSet({ enabled: !cs.enabled })) renderSettingsHome(); }, cs && cs.enabled ? '#22a861' : ''),
+    row('🕘', 'Calling hours', cs ? hr12(cs.start_hour) + ' – ' + hr12(cs.end_hour) + ' ›' : '…', renderCallHours),
+    row('🔁', 'Most calls a day', (cs ? cs.max_per_day : '…') + ' ›', () => pickPage('Most calls a day', 'Each call costs about RM 0.75 a minute.', [1, 2, 3, 4, 5, 6, 8, 10].map((n) => [n, String(n)]), cs && cs.max_per_day, (n) => callsSet({ max_per_day: n }))),
+    callBtn,
+    row('🧾', 'Recent calls', nCalls + ' ›', renderRecentCalls),
+  );
+  body.appendChild(gc);
+  const cn = sel('div', 'note', 'Nova rings your 013 from the AERA Hotline when a WhatsApp has waited 10 minutes. About RM 0.75 a minute.'); cn.style.margin = '6px 4px 0'; body.appendChild(cn);
   body.appendChild(sel('div', 'sec', 'NOVA'));
   const g3 = sel('div', 'sgroup');
   const v = localStorage.getItem('novaLiveVoice') || 'marin';
