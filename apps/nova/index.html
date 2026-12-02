@@ -284,7 +284,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261202-2350a';
+const NOVA_BUILD = 'b20261202-2355a';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -3133,9 +3133,13 @@ async function inboxCount() {
     if (b && n) { b.textContent = '💬 ' + n + ' new'; b.style.background = 'rgba(240,122,26,.18)'; b.style.color = 'var(--orange)'; } else waPaint();
   } catch {}
 }
-setInterval(() => { if (document.visibilityState === 'visible') inboxCount(); }, 30000); setTimeout(inboxCount, 2500);
+setInterval(() => { if (document.visibilityState === 'visible') inboxCount(); }, 10000); setTimeout(inboxCount, 2500);
+// 2nd Dec 2026 : the WhatsApp inbox refreshes itself while it is open ( new messages appear without closing it ), unless Boss is typing a reply
+setInterval(() => { const o = document.getElementById('inboxSheet'); if (o && !o.hidden && document.visibilityState === 'visible' && !o.querySelector('textarea')) openInbox(); }, 10000);
 async function openInbox(tab) {
   if (tab) inboxTab = tab;
+  // 2nd Dec 2026 : opened from the button, go straight to the line that has new messages
+  else if (!document.getElementById('inboxSheet') || document.getElementById('inboxSheet').hidden) { if (inboxUnread.own && !inboxUnread.hotline) inboxTab = 'own'; else if (inboxUnread.hotline && !inboxUnread.own) inboxTab = 'hotline'; }
   let o = document.getElementById('inboxSheet');
   if (!o) { o = document.createElement('div'); o.id = 'inboxSheet'; o.style.cssText = 'position:fixed;inset:0;z-index:60;background:var(--bg);color:var(--text);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 12px) 14px 14px'; document.body.appendChild(o); }
   o.hidden = false;
