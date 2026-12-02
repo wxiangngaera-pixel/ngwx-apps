@@ -164,6 +164,7 @@
   .stat .k{font-size:12px;color:var(--muted)}
   .stat .v{font-family:'Space Grotesk',sans-serif;font-size:26px;font-weight:600;margin-top:2px}
   .stat .s{font-size:12px;color:var(--muted)}
+  .stat.go .v{color:var(--green)}
   .stat.need{background:var(--orange);border-color:var(--orange)}
   .stat.need .k,.stat.need .v,.stat.need .s{color:var(--deep)}
   .stat.need .k{font-weight:600}
@@ -373,7 +374,7 @@ async function homeTop(box, aeraTmr, ql) {
   const ok = (x) => x && !x.error;
   const st = dEl('div', 'stats');
   st.append(
-    hStat('Today', ok(tod) ? String(tod.order_count) : '–', ok(tod) ? tod.total_boxes + ' Meals' : 'Orders', () => { setView('chat'); ask('What are today’s AERA orders and deliveries?'); }),
+    hStat('Today', ok(tod) ? String(tod.order_count) : '–', ok(tod) ? tod.total_boxes + ' Meals' : 'Orders', () => { setView('chat'); ask('What are today’s AERA orders and deliveries?'); }, 'go'),
     hStat('Need You', String(needN), voice ? voice + ' Voice Note' + (voice > 1 ? 's' : '') : people.size ? people.size + ' WhatsApp' : newN ? newN + ' New' : 'All Clear', () => openInbox(people.size ? 'held' : undefined), 'need'),
     hStat('Tomorrow', ok(aeraTmr) ? String(aeraTmr.order_count) : '–', ok(aeraTmr) ? aeraTmr.total_boxes + ' Meals' : 'Orders', () => { setView('chat'); ask('How many AERA orders tomorrow, and what do we need to cook?'); }),
     hStat('Calls', cs.data ? (cs.data.enabled ? 'On' : 'Off') : '–', cs.data && cs.data.enabled ? 'Nova Rings You' : 'Switched Off', () => openSettings()),
