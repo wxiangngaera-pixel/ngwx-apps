@@ -353,7 +353,7 @@ $('viewBtn').addEventListener('click', () => setView($('main').classList.contain
   const d = document.createElement('div'); d.className = 'dock'; d.id = 'dock';
   const inn = document.createElement('div'); inn.className = 'din'; d.appendChild(inn); document.body.appendChild(d);
   const oldRow = $('mic').parentElement; inn.append($('typeForm'), $('mic'));
-  const hc = document.createElement('div'); hc.className = 'hchips'; hc.append($('handsFree'), $('engine')); $('date').after(hc);
+  const hc = document.createElement('div'); hc.className = 'hchips'; const lv = dEl('span', 'live', '\u25CF Live'); lv.style.cssText = 'font-size:12px;align-self:center'; hc.append(lv, $('handsFree'), $('engine')); $('date').after(hc);
   if (oldRow && !oldRow.children.length) oldRow.hidden = true;
   const sync = () => { d.hidden = $('main').hidden; ['listening', 'thinking', 'speaking'].forEach((c) => d.classList.toggle(c, app.classList.contains(c))); };
   sync(); new MutationObserver(sync).observe($('main'), { attributes: true, attributeFilter: ['hidden'] }); new MutationObserver(sync).observe(app, { attributes: true, attributeFilter: ['class'] });
@@ -394,7 +394,7 @@ async function homeTop(box, aeraTmr, ql) {
     const nl = dEl('div', 'needl');
     for (const r of list) {
       const c = dEl('div', 'nrow'); const nm = dEl('b', '', (r.who || r.phone) + ' ' + (r.line === 'hotline' ? 'Hotline' : '013')); nm.style.fontWeight = '600';
-      const txt = String(r.text || '').replace(/^\[audio\]\s*/, '\u{1F3A4} Voice Note · ').replace(/\(content: Voice note says: /, '').replace(/\)\s*$/, '');
+      const txt = String(r.text || '').replace(/^\[audio\]\s*/, '\u{1F3A4} Voice Note \u00b7 ').replace(/^\[image\]\s*/, '\u{1F5BC} Photo \u00b7 ').replace(/^\[(document|video|sticker|contacts)\]\s*/, (m, k) => k.charAt(0).toUpperCase() + k.slice(1) + ' \u00b7 ').replace(/\(content: (Voice note says: |Image: |PDF: )?/, '').replace(/\)\s*$/, '');
       const a = dEl('div', 'a'); const rb = dEl('button', '', 'Reply'); rb.type = 'button'; rb.onclick = () => openInbox('held'); a.append(rb);
       c.append(nm, dEl('div', 't', txt.slice(0, 140)), a); nl.append(c);
     }
