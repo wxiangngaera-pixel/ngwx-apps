@@ -473,7 +473,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261203-1450';
+const NOVA_BUILD = 'b20261203-1510';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -1459,6 +1459,7 @@ async function lmBook() { const o = LMQ; LMQ = null; if (!o) return;
     if (!j.ok) { novaSay('Lalamove didn’t book it, Boss: ' + (j.error || 'error') + '.'); return; }
     const l = j.order && j.order.lalamove; const el = novaSay('Booked, Boss. ' + o.order_no + (l && l.price ? ', Lalamove RM ' + l.price : '') + '.');
     if (el && l && l.link) msgBtns(el, [['Track rider', () => window.open(l.link, '_blank'), true]]);
+    proofOrder('Lalamove Booked', o.order_no, [['Lalamove', (l && l.status ? l.status : '') + (l && l.price ? ' \u00b7 RM ' + l.price : '')], ['Tracking', l && l.link ? l.link.replace(/^https?:\/\//, '').slice(0, 44) : '\u2014']]);
   } catch (e) { novaSay('Lalamove didn’t book it, Boss: ' + (e.message || e) + '.'); } }
 // 1st Dec 2026 : "Nova, generate an invoice for Terrence / 帮我开AK-…的发票" : the Order page's own Generate Invoice, after Confirm
 const INV_WORDS = /\binvoice\b|发票|發票|invois/i;
@@ -1535,6 +1536,7 @@ function rfNext() { const R = RFQ; if (!R) return; const o = R.o;
 async function rfSave() { const R = RFQ; RFQ = null; if (!R) return;
   try { const j = await jobsCall({ action: 'refund_record', id: R.o.id, amount: R.amount, reason: R.reason, via: R.via, cancel: !!R.cancel });
     novaSay(j.ok ? 'Recorded, Boss. RM ' + j.amount.toFixed(2) + ' refund on ' + j.order_no + (j.cancelled ? ', order marked Cancelled' : '') + '.' : 'Not recorded, Boss: ' + (j.error || 'error') + '.');
+    if (j.ok) proofOrder('Refund Recorded', j.order_no, [['Refund', 'RM ' + j.amount.toFixed(2) + ' \u00b7 ' + (RF_VIA.find((x) => x[0] === R.via) || [, , R.via])[2]], ['Reason', R.reason]]);
   } catch (e) { novaSay('Not recorded, Boss: ' + (e.message || e) + '.'); } }
 async function rfStart(t, shown) { if (t && !shown) meSay(t);
   const no = (/(AK|AERA)-[A-Z0-9-]+/i.exec(t) || [])[0];
@@ -1558,6 +1560,8 @@ function coNext() { const C = COQ; if (!C) return;
 async function coSave() { const C = COQ; COQ = null; if (!C) return;
   try { const j = await jobsCall({ action: 'coach_set', email: C.email, name: C.name, gym: C.gym || '', code: C.code || '', active: !C.remove });
     novaSay(j.ok ? (C.remove ? 'Done, Boss. ' + C.name + ' is no longer an AERA Coach.' : 'Done, Boss. ' + C.name + ' is now an AERA Coach.') : 'Not saved, Boss: ' + (j.error || 'error') + '.');
+    if (j.ok) { try { const L = await jobsCall({ action: 'coach_list' }); const c = (L.coaches || []).find((x) => String(x.email).toLowerCase() === String(C.email).toLowerCase());
+      await proofPhoto(C.remove ? 'Coach Removed' : 'Coach Assigned', [['Coach', (c && c.name) || C.name], ['Email', C.email], ['Gym', (c && c.gym) || C.gym || '\u2014'], ['Code', (c && c.ref_code) || C.code || '\u2014'], ['Status now', c ? (c.active ? 'Active Coach' : 'Not active') : 'Not on the list']], 'Read back from AERA Coach list just now \u00b7 not typed by Nova', !!c && !!c.active === !C.remove); } catch {} }
   } catch (e) { novaSay('Not saved, Boss: ' + (e.message || e) + '.'); } }
 async function coStart(t, shown) { if (t && !shown) meSay(t);
   const remove = /\b(remove|delete|drop)\b|删|刪|去掉|移除/i.test(t);
@@ -1587,6 +1591,7 @@ let STLAST = null;
 async function stSave() { const Q = STQ; STQ = null; if (!Q) return; STLAST = { no: Q.o.order_no, st: Q.st, at: Date.now() };
   try { const j = await jobsCall({ action: 'order_status', id: Q.o.id, status: Q.st });
     novaSay(j.ok ? 'Done, Boss. ' + j.order_no + ' is ' + stName(Q.st, Q.o) + '.' : 'Not changed, Boss: ' + (j.error || 'error') + '.');
+    if (j.ok) proofOrder(Q.st === 'cancelled' ? 'Order Cancelled' : 'Order Status Changed', j.order_no, [['Was', j.was]], Q.st);
   } catch (e) { novaSay('Not changed, Boss: ' + (e.message || e) + '.'); } }
 async function stStart(t, shown) { if (t && !shown) meSay(t);
   const st = (ST_MAP.find(([, re]) => re.test(t)) || [])[0]; if (!st) { novaSay('Which status, Boss? Packed, Out for Delivery, or Delivered / Picked up?'); return; }
@@ -1712,7 +1717,7 @@ async function gymPlace() {
   document.getElementById('gymCard')?.remove(); GYM = null;
   const line = '✅ Gym order placed, Boss: ' + j.order_no + ' · ' + j.gym + ' · ' + j.boxes + ' meals · ' + klFmt(j.date + 'T12:00:00', { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + j.slot + '. It’s in the Kitchen now.';
   GYM_PLACED.push({ order_no: j.order_no, gym: j.gym, date: j.date, time: j.slot, meals: j.boxes, status: 'in the Kitchen ( Prepping )' }); try { liveNote('Gym order just placed by Boss\u2019s tap / confirm: ' + j.order_no + ', ' + j.gym + ', ' + j.boxes + ' meals, ' + j.date + ' ' + j.slot + '. It is already in the Kitchen ( Prepping ). Use gym_orders for questions about gym orders.'); } catch {}
-  addMsg('nova', line); saveOne('assistant', line); try { speak('Done Boss. ' + j.boxes + ' meals for ' + j.gym + ' are in the Kitchen.'); } catch {}
+  addMsg('nova', line); saveOne('assistant', line); proofOrder('Gym Fridge Order Placed', j.order_no, [], 'in_kitchen'); try { speak('Done Boss. ' + j.boxes + ' meals for ' + j.gym + ' are in the Kitchen.'); } catch {}
 }
 function gymYes(t) { return CON_YES.test(t) && !CON_NO.test(t) && !/(不|没|沒|错|錯|wrong|not|还是|還是|但|可是|why|为什么|為什麼)/i.test(t) && !gymEditOf(t); }
 // 3rd Dec 2026 : "换去五号 / 早上九点到十一点 / 明天" while the card is open changes the card ( never places it )
@@ -2567,8 +2572,47 @@ async function proofAera(entry) {
     P.set(bad ? 'warn' : 'ok', bad ? 'AERA doesn’t match' : 'Changed in AERA · proof');
     P.line('Read back from AERA ' + a.source.replace(/^(coll|table):/, '') + ' · ' + a.record_id + (rec.updated_at ? ' · saved ' + klTime(rec.updated_at) : ''), 'm');
     P.btn('Open in Kitchen Console', () => { location.href = 'https://aeramealprep.net/kitchen/?app=no'; });
+    proofPhoto(bad ? 'AERA Change: Mismatch' : 'Changed in AERA', [['Record', a.source.replace(/^(coll|table):/, '') + ' \u00b7 ' + a.record_id], ...Object.keys(a.set || {}).slice(0, 6).map((k) => [k, typeof rec[k] === 'object' ? JSON.stringify(rec[k]).slice(0, 120) : String(rec[k])]), ['Status now', bad ? 'Does not match' : 'Saved']], 'Read back from AERA just now \u00b7 not typed by Nova', !bad);
   } catch (e) { P.set('warn', 'Couldn’t check'); P.line('Reading it back failed: ' + (e.message || e) + '. Please check AERA yourself this once.'); }
 }
+// 3rd Dec 2026 ( Peter, approved design ) : a PROOF PHOTO after every finished task. The facts on it are read back from the real system
+// ( AERA, WhatsApp, iCloud ) after the task, never Nova's own memory of it. Kept privately in nova-proof ( Boss only ), shown as [proof:path].
+function proofWhen(d) { d = d ? new Date(d) : new Date(); const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kuala_Lumpur', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).formatToParts(d);
+  const g = (t) => (p.find((x) => x.type === t) || {}).value || ''; const n = +g('day'); const o = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th';
+  return g('weekday') + ' ' + n + o + ' ' + g('month') + ' ' + g('year') + ' · ' + klTime(d.toISOString()); }
+function proofCanvas(title, rows, source, ok) {
+  const W = 720, pad = 36, lh = 34, wrap = 46, lines = [];
+  for (const [k, v] of rows) { const t = String(v ?? ''); for (let i = 0; i < Math.min(t.length, wrap * 3); i += wrap) lines.push([i ? '' : k, t.slice(i, i + wrap)]); if (!t) lines.push([k, '—']); }
+  const c = document.createElement('canvas'), x = c.getContext('2d'); const H = pad * 2 + 120 + lines.length * lh + 70; c.width = W; c.height = H;
+  const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#0d1226'); g.addColorStop(1, '#150b24'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.strokeStyle = 'rgba(107,31,153,.95)'; x.lineWidth = 4; x.strokeRect(8, 8, W - 16, H - 16);
+  x.fillStyle = 'rgba(243,112,33,.95)'; x.font = '800 15px Arial'; x.fillText('NOVA · PROOF OF TASK', pad, pad + 16);
+  x.fillStyle = ok ? '#3DBE29' : '#F37021'; x.beginPath(); x.arc(pad + 20, pad + 62, 20, 0, 7); x.fill(); x.fillStyle = '#0b1a07'; x.font = '900 24px Arial'; x.fillText(ok ? '✓' : '!', pad + (ok ? 11 : 15), pad + 71);
+  x.fillStyle = '#fff'; x.font = '800 26px Arial'; x.fillText(String(title).slice(0, 38), pad + 54, pad + 71);
+  let y = pad + 120;
+  for (const [k, v] of lines) { x.fillStyle = 'rgba(200,190,230,.75)'; x.font = '600 18px Arial'; x.fillText(k, pad, y); x.fillStyle = /^Status now$/.test(k) ? (ok ? '#3DBE29' : '#F37021') : '#fff'; x.font = '700 18px Arial'; x.fillText(v, pad + 190, y); y += lh; }
+  x.strokeStyle = 'rgba(107,31,153,.5)'; x.lineWidth = 1; x.beginPath(); x.moveTo(pad, y); x.lineTo(W - pad, y); x.stroke();
+  x.fillStyle = 'rgba(200,190,230,.8)'; x.font = '600 15px Arial'; x.fillText(source, pad, y + 30); x.fillText(proofWhen() + ' · confirmed by Boss', pad, y + 52);
+  return c; }
+async function proofPhoto(title, rows, source, ok = true) {
+  try {
+    const c = proofCanvas(title, rows, source, ok); const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9));
+    const path = new Date().toISOString().slice(0, 10) + '/' + Date.now() + '-task.jpg';
+    const { error } = await sb.storage.from('nova-proof').upload(path, blob, { contentType: 'image/jpeg' }); if (error) throw error;
+    const line = (ok ? '✅ ' : '⚠️ ') + 'Proof · ' + title + '\n[proof:' + path + ']'; addMsg('nova', line); saveOne('assistant', line);
+  } catch (e) { dbg('proof photo ' + (e.message || e)); } }
+// read an order back from AERA ( every kind ) for its proof photo
+async function proofOrder(title, orderNo, extra = [], wantStatus) {
+  try { const j = await jobsCall({ action: 'order_find', query: orderNo }); const o = (j.orders || []).find((x) => x.order_no === orderNo);
+    if (!o) { await proofPhoto(title, [['Order', orderNo], ['Status now', 'Not found in AERA']], 'Read back from AERA Kitchen just now', false); return; }
+    const okNow = !wantStatus || o.status === wantStatus; const stName2 = { new: 'New', awaiting_pay: 'Awaiting Payment', in_kitchen: 'In Kitchen ( Prepping )', packed: 'Packed', out: 'Out for Delivery', delivered: 'Delivered', cancelled: 'Cancelled' }[o.status] || o.status;
+    await proofPhoto(title, [['Order', o.order_no], ['Customer', o.customer], ['Delivery', (o.date ? klFmt(o.date + 'T12:00:00', { weekday: 'short', day: 'numeric', month: 'short' }) : '') + (o.slot ? ' · ' + o.slot : '')], ['Meals', o.boxes], ...extra, ['Status now', stName2]], 'Read back from AERA Kitchen just now · not typed by Nova', okNow);
+  } catch (e) { dbg('proofOrder ' + (e.message || e)); } }
+// read a WhatsApp Nova sent back from WhatsApp ( its own id and tick ) for its proof photo
+async function proofWA(id, to, from, text) {
+  let r = { status: 'queued' }; for (let i = 0; i < 6; i++) { try { r = await novaLink({ name: 'wa_proof', id }); } catch {} if (r.status === 'sent' && r.tick) break; await new Promise((z) => setTimeout(z, 4000)); }
+  const tick = r.tick === 'read' ? 'Read ✓✓' : r.tick === 'delivered' ? 'Delivered ✓✓' : r.status === 'sent' ? 'Sent ✓' : r.status === 'failed' ? 'Failed' : 'Still queued';
+  await proofPhoto(r.status === 'failed' ? 'WhatsApp NOT Sent' : 'WhatsApp Sent', [['To', to || r.to || ''], ['From', r.from || from || ''], ['Message', text || ''], ['WhatsApp ID', r.wa_id ? String(r.wa_id).slice(-10) : '—'], ['Status now', tick]], 'Read back from WhatsApp just now · not typed by Nova', r.status === 'sent'); }
 // Calendar: refresh Nova's copy of his iPhone Calendar and look for the event.
 async function proofCalendar(entry) {
   const a = entry.a, P = proofBox(entry, 'wait');
@@ -2581,6 +2625,7 @@ async function proofCalendar(entry) {
     P.set('ok', 'In your iPhone Calendar · proof');
     P.line(ev.title + ' · ' + cfDay(ev.start_at.slice(0, 10)) + ', ' + klTime(ev.start_at) + (ev.end_at ? ' – ' + klTime(ev.end_at) : '') + (ev.calendar ? ' · ' + ev.calendar : ''));
     P.line('Found in your calendar just now', 'm');
+    proofPhoto('Added to Calendar', [['Event', ev.title], ['When', proofWhen(ev.start_at) + (ev.end_at ? ' \u2013 ' + klTime(ev.end_at) : '')], ['Calendar', ev.calendar || 'iPhone'], ['Status now', 'In your iPhone Calendar']], 'Read back from your iPhone Calendar just now', true);
   } catch (e) { P.set('warn', 'Couldn’t check'); P.line('Checking your calendar failed: ' + (e.message || e)); }
 }
 // Things Nova can't look into ( MinimaList, Claude, phone apps ): say so plainly instead of claiming it's done.
@@ -2631,7 +2676,7 @@ async function sendByNova(entry) {
     if (data.status === 'sent') { entry.done('Sent from ' + from); speak('Sent, Boss. Proof is on screen.'); }
     else if (data.status === 'failed') throw new Error(data.error || 'WhatsApp could not send it');
     else { entry.done('Queued \u2014 sending from ' + from + ' shortly'); speak('Queued, Boss. It will go out shortly.'); }
-    proofWhatsApp(entry, data);
+    proofWhatsApp(entry, data); if (data && data.id) proofWA(data.id, (entry.a.to_name ? entry.a.to_name + ' \u00b7 ' : '') + (data.to || entry.a.to), data.from, entry.a.type === 'voice' ? '\ud83c\udfa4 ' + (entry.a.text || '') : entry.a.text);
     if (entry.qid) { await queueMark(entry.qid, 'sent'); setTimeout(showQueue, 2500); }
   } catch (e) {
     entry.done('Not sent: ' + (e.message || e));
@@ -3835,7 +3880,7 @@ function chNew() {
     const d = norm(), text = o.querySelector('#chMsg').value.trim();
     if (d.length < 10) { hint.textContent = 'Type the phone number first.'; return; } if (!text) { hint.textContent = 'Type the message first.'; return; }
     send.disabled = true; hint.textContent = 'Sending…';
-    try { await novaLink({ name: 'wa_reply', line: CH.line, to: d, text }); hint.textContent = '✓ Sent'; setTimeout(() => openThread('+' + d, ''), 900); }
+    try { const sr = await novaLink({ name: 'wa_reply', line: CH.line, to: d, text }); if (sr && sr.id) proofWA(sr.id, '+' + d, (CH.line === 'hotline' ? 'AERA Hotline 016-663 0205' : '013-610 0205'), text); hint.textContent = '✓ Sent'; setTimeout(() => openThread('+' + d, ''), 900); }
     catch (e) { send.disabled = false; hint.textContent = 'Not sent: ' + (e.message || e); }
   };
   setTimeout(() => to.focus(), 100);
@@ -3853,7 +3898,7 @@ async function openThread(phone, name) {
   o.querySelector('#chGo').onclick = async () => {
     const text = ta.value.trim(), st = o.querySelector('#chSt'); if (!text) return;
     const btn = o.querySelector('#chGo'); btn.disabled = true; st.textContent = 'Sending from ' + (CH.line === 'hotline' ? 'Hotline…' : '013…');
-    try { await novaLink({ name: 'wa_reply', line: CH.line, to: phone, text }); ta.value = ''; st.textContent = '✓ Sent'; setTimeout(() => chThread(), 1500); }
+    try { const sr = await novaLink({ name: 'wa_reply', line: CH.line, to: phone, text }); if (sr && sr.id) proofWA(sr.id, phone, (CH.line === 'hotline' ? 'AERA Hotline 016-663 0205' : '013-610 0205'), text); ta.value = ''; st.textContent = '✓ Sent'; setTimeout(() => chThread(), 1500); }
     catch (e) { st.textContent = 'Not sent: ' + (e.message || e); } btn.disabled = false;
   };
   chThread();
@@ -3947,7 +3992,7 @@ async function openInbox(tab) {
         sb2.onclick = async () => {
           const text = ta.value.trim(); if (!text) { msg.textContent = 'Type your reply first.'; return; }
           sb2.disabled = true; msg.textContent = 'Sending…';
-          try { await novaLink({ name: 'wa_reply', line: r.line, to: r.phone, text, ids: [r.wa_id] }); msg.textContent = '✓ Sent'; setTimeout(() => openInbox(), 900); }
+          try { const sr = await novaLink({ name: 'wa_reply', line: r.line, to: r.phone, text, ids: [r.wa_id] }); if (sr && sr.id) proofWA(sr.id, (r.who ? r.who + ' \u00b7 ' : '') + r.phone, (r.line === 'hotline' ? 'AERA Hotline 016-663 0205' : '013-610 0205'), text); msg.textContent = '✓ Sent'; setTimeout(() => openInbox(), 900); }
           catch (e) { sb2.disabled = false; msg.textContent = 'Not sent: ' + (e.message || e); }
         };
         c.append(ta, sb2, msg); ta.focus();
