@@ -317,6 +317,11 @@
   .chform{display:flex;flex-direction:column;gap:6px}.chform label{font-size:12px;color:var(--muted);margin-top:6px}
   .chform input,.chform textarea{border-radius:12px;border:1px solid rgba(163,91,214,.45);background:rgba(15,22,38,.7);color:var(--text);padding:11px 14px;font:inherit;font-size:15px}
   .chsend{margin-top:10px;min-height:48px;border-radius:14px;border:0;background:var(--green);color:#0b1a07;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 0 14px rgba(61,190,41,.5)}
+  /* 3rd Dec 2026 ( Peter ) : bento photos in the Personalised Meal Plan */
+  .ofpic{width:56px;height:56px;border-radius:12px;object-fit:cover;flex:none;border:1px solid rgba(163,91,214,.5);box-shadow:0 0 10px rgba(107,31,153,.45);cursor:zoom-in}
+  .ofpic.none{display:flex;align-items:center;justify-content:center;font-size:22px;background:rgba(15,22,38,.6);cursor:default}
+  .ofit .oftx{flex:1;min-width:0}
+  .mlbn{position:absolute;top:calc(env(safe-area-inset-top) + 22px);left:16px;right:72px;color:#fff;font-weight:600;font-size:14px;text-shadow:0 0 8px #000}
 </style>
 </head>
 <body>
@@ -454,7 +459,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261203-1230w';
+const NOVA_BUILD = 'b20261203-1300p';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -2617,6 +2622,8 @@ function ofLoadCust() {
 }
 function ofAddress() { const F = OF; return [F.addr1, F.addr2, [F.postcode, F.city].filter(Boolean).join(' '), F.state].map((x) => String(x || '').trim()).filter(Boolean).join(', '); }
 function ofChips(key, opts) { return '<div class="ofch">' + opts.map((o) => '<button type="button" data-k="' + key + '" data-v="' + o[0] + '"' + (OF[key] === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>').join('') + '</div>'; }
+// tap a bento photo : see it big, with the bento's name ( a look-alike from AERA's menu, not the exact box )
+document.addEventListener('click', (e) => { const im = e.target && e.target.closest && e.target.closest('img.ofpic[data-pic]'); if (!im) return; e.preventDefault(); e.stopPropagation(); mediaLightbox(im.dataset.pic, 'image'); setTimeout(() => { const o = document.querySelector('.mlb'); if (o && !o.querySelector('.mlbn')) { const c = document.createElement('div'); c.className = 'mlbn'; c.textContent = 'Closest AERA bento · ' + (im.dataset.pn || ''); o.appendChild(c); } }, 0); }, true);
 function ofDraw() {
   const F = OF; if (!F) return;
   let w = document.getElementById('ofWrap');
@@ -2762,6 +2769,39 @@ function ofWire(w) {
 }
 // ---- Personalised Meal Plan ( 26th Nov 2026 ) : Boss types, says or attaches the plan; Nova builds it from AERA's components and prices it ----
 function ofPlanSum(P) { P.days = P.meals.reduce((a, m) => Math.max(a, m.day), 0); P.boxes = P.meals.length; P.total_rm = Math.round(P.meals.reduce((a, m) => a + m.price, 0) * 100) / 100; }
+// 3rd Dec 2026 ( Peter ) : pictures while building a Personalised Meal Plan. Each box shows the photo of AERA's closest real bento
+// ( the menu meal sharing the most of its components, the protein counting most ). Tap it to see it big. Photos are AERA's own menu photos.
+let MEALPICS = null, MEALPICS_BUSY = false;
+async function mealPicsLoad() {
+  if (MEALPICS || MEALPICS_BUSY) return; MEALPICS_BUSY = true;
+  try {
+    // a few at a time : each menu meal carries a big picture, so a big read gets cut short
+    const all = []; let from = '';
+    for (let page = 0; page < 12; page++) {
+      const j = JSON.parse((await brainCall({ mode: 'tool', name: 'aera_query', args: { source: 'coll:meals', order_by: 'id', limit: 4, where: from ? { id: { gte: from } } : {} } })).output);
+      const rows = (j.rows || []).filter((r) => r.id !== from); all.push(...rows); if ((j.rows || []).length < 4 || !rows.length) break; from = rows[rows.length - 1].id;
+    }
+    MEALPICS = all.filter((r) => /^https?:\/\//.test(String(r.imageUrl || ''))).map((r) => {
+      let items = r.items; if (typeof items === 'string') { try { items = JSON.parse(items); } catch { items = []; } }
+      return { name: String(r.name || '').replace(/\s*\(\s*(FAT LOSS|MASS GAIN|MAINTAIN|MAINTENANCE)\s*\)\s*$/i, ''), img: r.imageUrl, codes: (Array.isArray(items) ? items : []).map((i) => String(i.recipe || '').replace(/-/g, '').slice(0, 6).toLowerCase()) };
+    });
+  } catch (e) { dbg('meal pics ' + (e.message || e)); MEALPICS = []; }
+  MEALPICS_BUSY = false; try { if (OF && OF.kind === 'plan') ofDraw(); } catch {}
+}
+function mealPicFor(m) {
+  if (!MEALPICS || !MEALPICS.length || !m || !m.comps) return null;
+  const codes = m.comps.map((c) => String(c.code || '').slice(0, 6).toLowerCase()), names = m.comps.map((c) => String(c.name || '').toLowerCase());
+  let best = null, bs = 0;
+  for (const p of MEALPICS) {
+    // the protein ( first component ) decides : same recipe or same meat / fish word. The rest only breaks ties.
+    const pn = p.name.toLowerCase(), words = (n) => n.split(/[^a-z]+/).filter((x) => x.length > 3 && !/^(baked|pan|seared|sweated|steamed|grilled|fried|fillet|whole|sliced|cubed|ground|with|sauce|homemade|orange|white|brown|mixed|fresh|style|breast|thigh)$/.test(x));
+    const prot = (codes[0] && p.codes.includes(codes[0])) || words(names[0] || '').some((x) => pn.includes(x));
+    if (!prot) continue;
+    let sc = 10; codes.slice(1).forEach((c) => { if (c && p.codes.includes(c)) sc += 1; });
+    if (sc > bs) { bs = sc; best = p; }
+  }
+  return best;
+}
 function ofPlanHtml() {
   const F = OF, P = F.plan;
   let h = '<label for="ofPt">The plan (type it, paste a message, or attach a screenshot / PDF)</label>' +
@@ -2771,11 +2811,13 @@ function ofPlanHtml() {
     '<div class="two"><button type="button" class="btn ghost" id="ofPa" style="min-height:40px">📎 Attach</button><button type="button" class="btn" id="ofPb" style="min-height:40px;background:var(--orange)"' + (F.pbusy ? ' disabled' : '') + '>' + (F.pbusy ? 'Building…' : P ? 'Rebuild plan' : 'Build plan') + '</button></div>';
   if (F.perr) h += '<div class="note" style="color:var(--orange)">' + ofEsc(F.perr) + '</div>';
   if (P && P.meals.length) {
+    if (!MEALPICS) mealPicsLoad();
     h += '<div class="oflist">';
     let day = 0;
     P.meals.forEach((m, i) => {
       if (m.day !== day) { day = m.day; h += '<div class="ofhd">Day ' + day + '</div>'; }
-      h += '<div class="ofit"><span>' + ofEsc(m.comps.map((c) => c.name + ' ' + c.grams + 'g').join(' · ')) + '<small>' + m.kcal + ' kcal · P ' + m.p + ' · C ' + m.c + ' · F ' + m.f + ' · RM ' + m.price.toFixed(2) + '</small></span>' +
+      const pic = mealPicFor(m);
+      h += '<div class="ofit">' + (pic ? '<img class="ofpic" src="' + ofEsc(pic.img) + '" alt="" loading="lazy" data-pic="' + ofEsc(pic.img) + '" data-pn="' + ofEsc(pic.name) + '">' : (MEALPICS ? '<span class="ofpic none">🍱</span>' : '<span class="ofpic none">…</span>')) + '<span class="oftx">' + ofEsc(m.comps.map((c) => c.name + ' ' + c.grams + 'g').join(' · ')) + '<small>' + m.kcal + ' kcal · P ' + m.p + ' · C ' + m.c + ' · F ' + m.f + ' · RM ' + m.price.toFixed(2) + '</small></span>' +
         '<span class="ofq"><button type="button" data-pdel="' + i + '" aria-label="Remove this box">✕</button></span></div>';
     });
     h += '<div class="ofit"><span><b>' + P.boxes + ' box' + (P.boxes > 1 ? 'es' : '') + ' over ' + P.days + ' day' + (P.days > 1 ? 's' : '') + '</b><small>Packaging per box included · delivery added in the Kitchen</small></span><b>RM ' + P.total_rm.toFixed(2) + '</b></div></div>';
