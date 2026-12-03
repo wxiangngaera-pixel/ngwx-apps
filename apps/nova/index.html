@@ -323,7 +323,7 @@
   .ofit .oftx{flex:1;min-width:0}
   .mlbn{position:absolute;top:calc(env(safe-area-inset-top) + 22px);left:16px;right:72px;color:#fff;font-weight:600;font-size:14px;text-shadow:0 0 8px #000}
   /* 3rd Dec 2026 ( Peter ) : Gym Fridge order card */
-  .gymc{max-width:96%;display:flex;flex-direction:column;gap:8px;border-color:rgba(243,112,33,.55)!important;box-shadow:0 0 16px rgba(243,112,33,.25)}
+  .gymc{scroll-margin-bottom:170px;position:relative;z-index:5;max-width:96%;display:flex;flex-direction:column;gap:8px;border-color:rgba(243,112,33,.55)!important;box-shadow:0 0 16px rgba(243,112,33,.25)}
   .gymc .gk{font:800 11px Orbitron,'Space Grotesk',sans-serif;letter-spacing:3px;color:var(--orange)}
   .gymc .gsub{font-size:12.5px;color:var(--muted)}
   .gymc select,.gymc input{width:100%;box-sizing:border-box;min-height:40px;border-radius:10px;border:1px solid rgba(163,91,214,.45);background:rgba(15,22,38,.7);color:var(--text);padding:0 10px;font:inherit;font-size:14px}
@@ -473,7 +473,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261203-1345';
+const NOVA_BUILD = 'b20261203-1350';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -1639,13 +1639,14 @@ function gymCard() {
   c.querySelectorAll('[data-p]').forEach((b) => b.onclick = () => { GYM.items[+b.dataset.p].qty++; gymCard(); });
   c.querySelector('.gno').onclick = () => { c.remove(); GYM = null; novaSay('OK Boss, no gym order.'); };
   c.querySelector('.gok').onclick = () => gymPlace();
-  c.scrollIntoView({ block: 'end' });
+  c.scrollIntoView({ block: 'center' });
 }
 async function gymPlace() {
   if (!GYM || GYM.busy) return; const g = GYM.gyms.find((x) => x.id === GYM.gid); if (!g) return;
   GYM.busy = true; gymCard();
   let j; try { j = await jobsCall({ action: 'gym_order', fridge_id: GYM.gid, items: GYM.items.map((i) => ({ ref: i.ref, qty: i.qty })), date: GYM.date, slot: GYM.slot }); } catch (e) { j = { ok: false, error: e.message || String(e) }; }
-  if (!j.ok) { GYM.busy = false; gymCard(); const m = document.querySelector('#gymCard .gmsg'); if (m) m.textContent = 'Not placed: ' + (j.error || 'error'); return; }
+  if (!j.ok) { GYM.busy = false; gymCard(); const why = /row-level security/i.test(j.error || '') ? 'Nova\u2019s AERA login isn\u2019t allowed to add orders yet' : (j.error || 'error'); const m = document.querySelector('#gymCard .gmsg'); if (m) m.textContent = 'Not placed: ' + why;
+    addMsg('err', 'Gym order NOT placed, Boss: ' + why); try { speak('Sorry Boss, the gym order was not placed. ' + why + '.'); } catch {} return; }
   document.getElementById('gymCard')?.remove(); GYM = null;
   const line = '✅ Gym order placed, Boss: ' + j.order_no + ' · ' + j.gym + ' · ' + j.boxes + ' meals · ' + klFmt(j.date + 'T12:00:00', { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + j.slot + '. It’s in the Kitchen now.';
   addMsg('nova', line); saveOne('assistant', line); try { speak('Done Boss. ' + j.boxes + ' meals for ' + j.gym + ' are in the Kitchen.'); } catch {}
