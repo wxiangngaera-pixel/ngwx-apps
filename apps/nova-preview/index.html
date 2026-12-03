@@ -196,12 +196,18 @@
   .dock .clip{color:var(--green);border-color:var(--green)}
   .dock .send{color:var(--orange);border-color:var(--orange)}
   .hchips .send{color:var(--purple-text);border-color:var(--purple)}
+  /* 3rd Dec 2026 ( Peter ) : Green card + Orange words, Orange card + Purple words, Purple card + Green words */
+  .stat.go .k,.stat.go .v,.stat.go .s{color:var(--orange)!important;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+  .stat.need .k,.stat.need .v,.stat.need .s{color:var(--deep)!important}
+  .stat.pu .k,.stat.pu .v,.stat.pu .s{color:var(--green)!important}
+  .vnbtn{background:rgba(61,190,41,.12);color:var(--green);border:1px solid var(--green);border-radius:999px;padding:6px 14px;font:inherit;font-weight:600;font-size:13px;cursor:pointer;min-height:34px;box-shadow:0 0 10px rgba(61,190,41,.35)}
+  .nrow .a .vnbtn{color:var(--green);padding:6px 14px}
   /* 3rd Dec 2026 ( Peter ) : the bottom bar fits every phone; the Send arrow no longer hides behind the Mic */
   .dock .din{gap:8px}.dock .bar{gap:8px}
   .dock .bar input{min-width:0;width:0;padding:0 12px}
   .dock .clip,.dock .send{min-width:44px;width:44px;min-height:48px;padding:0;flex:none}
   .dock .mic{width:56px;height:56px}
-  /* ===== PREVIEW : 3D Hologram ( Joker Purple / Hermes Orange / Joker Green ) ===== */
+  /* ===== 3rd Dec 2026 ( Peter ) : 3D Hologram ( Joker Purple / Hermes Orange / Joker Green ) ===== */
   @keyframes holoShift{0%{background-position:0% 50%}100%{background-position:200% 50%}}
   @keyframes scan{0%{transform:translateY(-100%)}100%{transform:translateY(100vh)}}
   @keyframes spin{to{transform:rotate(360deg)}}
@@ -264,6 +270,21 @@
   .msg.nova{background:rgba(15,22,38,.6);border-color:rgba(163,91,214,.35);box-shadow:0 0 14px rgba(107,31,153,.25)}
   .msg.me{background:rgba(107,31,153,.28);box-shadow:0 0 12px rgba(107,31,153,.3)}
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
+  /* 3rd Dec 2026 ( Peter ) : pictures, videos and PDFs in the chat */
+  .mbox{display:flex;flex-direction:column;gap:8px;margin-top:8px;white-space:normal}
+  .mimg{display:block;max-width:100%;max-height:320px;border-radius:14px;border:1px solid rgba(163,91,214,.45);box-shadow:0 0 14px rgba(107,31,153,.35);cursor:zoom-in;object-fit:cover}
+  .mvid{position:relative}.mvid video{display:block;width:100%;max-height:340px;border-radius:14px;background:#000;border:1px solid rgba(61,190,41,.5);box-shadow:0 0 14px rgba(61,190,41,.3)}
+  .mfs{position:absolute;top:8px;right:8px;width:36px;height:36px;border-radius:10px;border:1px solid var(--green);background:rgba(5,7,15,.7);color:var(--green);font-size:18px;cursor:pointer}
+  .mpdf{display:flex;gap:12px;align-items:center;padding:10px;border-radius:14px;border:1px solid rgba(243,112,33,.55);background:rgba(243,112,33,.07);box-shadow:0 0 14px rgba(243,112,33,.25)}
+  .mpdf canvas{width:88px;border-radius:8px;background:#fff;flex:none;cursor:pointer}
+  .mpdf-ic{width:88px;height:112px;border-radius:8px;background:var(--orange);color:var(--deep);font:800 18px Orbitron,sans-serif;display:flex;align-items:center;justify-content:center;flex:none}
+  .mpdf-m{display:flex;flex-direction:column;gap:4px;min-width:0}.mpdf-m b{font-size:14px;word-break:break-all}.mpdf-m small{color:var(--muted)}
+  .mpdf-b{display:flex;gap:8px;margin-top:4px}.mpdf-b a{padding:6px 12px;border-radius:999px;border:1px solid var(--orange);color:var(--orange);text-decoration:none;font-size:13px;font-weight:600}
+  .mpdf-b a:last-child{border-color:var(--green);color:var(--green)}
+  .mlb{position:fixed;inset:0;z-index:200;background:rgba(5,7,15,.94);display:flex;align-items:center;justify-content:center;padding:16px}
+  .mlb img,.mlb video{max-width:100%;max-height:86vh;border-radius:12px;box-shadow:0 0 30px rgba(107,31,153,.6)}
+  .mlbx{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:14px;width:44px;height:44px;border-radius:12px;border:1px solid var(--orange);background:rgba(15,22,38,.7);color:var(--orange);font-size:18px;cursor:pointer}
+  .mlbd{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 18px);left:50%;transform:translateX(-50%);padding:10px 18px;border-radius:999px;border:1px solid var(--green);color:var(--green);text-decoration:none;font-weight:600;background:rgba(15,22,38,.7)}
 </style>
 </head>
 <body>
@@ -401,7 +422,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261203-holo-preview';
+const NOVA_BUILD = 'b20261203-media-preview';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -455,7 +476,7 @@ function hStat(k, v, s2, fn, cls) { const b = dEl('button', 'stat' + (cls ? ' ' 
 async function homeTop(box, aeraTmr, ql) {
   const [tod, held, unread, cs] = await Promise.all([
     brainCall({ mode: 'tool', name: 'get_aera_orders', args: { from: klDay(0), to: klDay(0) } }).then((j) => JSON.parse(j.output)).catch(() => null),
-    sb.from('nova_wa_unread').select('wa_id,line,phone,who,text,created_at').eq('status', 'held').order('created_at', { ascending: false }).limit(40),
+    sb.from('nova_wa_unread').select('wa_id,line,phone,who,text,created_at,media_url,mtype').eq('status', 'held').order('created_at', { ascending: false }).limit(40),
     sb.from('nova_wa_unread').select('wa_id').is('read_at', null).neq('status', 'held').limit(100),
     sb.from('nova_call_settings').select('enabled').eq('id', 1).maybeSingle(),
   ]);
@@ -488,10 +509,29 @@ async function homeTop(box, aeraTmr, ql) {
       const c = dEl('div', 'nrow'); const nm = dEl('b', '', (r.who || r.phone) + ' ' + (r.line === 'hotline' ? 'Hotline' : '013')); nm.style.fontWeight = '600';
       const txt = String(r.text || '').replace(/^\[audio\]\s*/, '\u{1F3A4} Voice Note \u00b7 ').replace(/^\[image\]\s*/, '\u{1F5BC} Photo \u00b7 ').replace(/^\[(document|video|sticker|contacts)\]\s*/, (m, k) => k.charAt(0).toUpperCase() + k.slice(1) + ' \u00b7 ').replace(/\(content: (Voice note says: |Image: |PDF: )?/, '').replace(/\)\s*$/, '');
       const a = dEl('div', 'a'); const rb = dEl('button', '', 'Reply'); rb.type = 'button'; rb.onclick = () => openInbox('held'); a.append(rb);
+      if (isVoice(r)) a.prepend(voiceBtn(r.media_url));
       c.append(nm, dEl('div', 't', txt.slice(0, 140)), a); nl.append(c);
     }
     box.append(nl);
   }
+}
+// 3rd Dec 2026 ( Peter ) : play WhatsApp voice notes inside Nova ( ▶ Play Voice ). One plays at a time; tap again to stop.
+function isVoice(r) { return r && r.media_url && (/^(audio|ptt|voice)$/.test(r.mtype || '') || /\.(ogg|opus|mp3|m4a|aac|wav)(\?|$)/i.test(r.media_url)); }
+let vnNow = null;
+function voiceBtn(url) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'vnbtn'; b.textContent = '▶ Play Voice';
+  b.onclick = (ev) => {
+    ev.stopPropagation();
+    if (vnNow && vnNow.btn === b) { vnNow.a.pause(); vnNow.btn.textContent = '▶ Play Voice'; vnNow = null; return; }
+    if (vnNow) { vnNow.a.pause(); vnNow.btn.textContent = '▶ Play Voice'; vnNow = null; }
+    try { novaHush(); } catch {}
+    const a = new Audio(url); a.preload = 'auto'; vnNow = { a, btn: b }; b.textContent = '… Loading';
+    a.onplaying = () => { if (vnNow && vnNow.a === a) b.textContent = '■ Stop'; };
+    a.onended = () => { b.textContent = '▶ Play Again'; if (vnNow && vnNow.a === a) vnNow = null; };
+    a.onerror = () => { b.textContent = '↗ Open Voice Note'; if (vnNow && vnNow.a === a) vnNow = null; b.onclick = (e2) => { e2.stopPropagation(); window.open(url, '_blank'); }; };
+    a.play().catch(() => { if (a.error) return; b.textContent = '▶ Play Voice'; vnNow = null; });
+  };
+  return b;
 }
 function dEl(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function dCard(title, small, wide) {
@@ -3311,6 +3351,75 @@ async function inboxCount() {
   } catch {}
 }
 setInterval(() => { if (document.visibilityState === 'visible') inboxCount(); }, 10000); setTimeout(inboxCount, 2500);
+// 3rd Dec 2026 ( Peter ) : Nova shows pictures, videos / screen recordings and PDFs right in the chat.
+// Any image, video or PDF link in a message ( from WhatsApp, an attachment, or Nova's own answer ) is shown under the words.
+// Tap a picture or video : full screen. PDF : a card with the first page, Open and Download.
+const MEDIA_RE = /https?:\/\/[^\s"'<>)]+?\.(jpe?g|png|webp|gif|heic|mp4|mov|m4v|webm|pdf)(\?[^\s"'<>)]*)?(?=[\s"'<>)]|$)/gi;
+function mediaKind(u) { const x = String(u).split('?')[0].toLowerCase(); return /\.pdf$/.test(x) ? 'pdf' : /\.(mp4|mov|m4v|webm)$/.test(x) ? 'video' : 'image'; }
+function mediaLightbox(url, kind) {
+  const o = document.createElement('div'); o.className = 'mlb';
+  const inner = kind === 'video' ? Object.assign(document.createElement('video'), { src: url, controls: true, autoplay: true, playsInline: true }) : Object.assign(document.createElement('img'), { src: url, alt: '' });
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'mlbx'; x.textContent = '✕'; x.setAttribute('aria-label', 'Close');
+  const dl = document.createElement('a'); dl.className = 'mlbd'; dl.href = url; dl.target = '_blank'; dl.rel = 'noopener'; dl.textContent = '⬇ Download'; dl.setAttribute('download', '');
+  o.append(inner, x, dl); x.onclick = () => o.remove(); o.onclick = (e) => { if (e.target === o) o.remove(); }; document.body.appendChild(o);
+}
+let pdfLib = null;
+function pdfThumb(url, canvas, info) {
+  const go = (lib) => lib.getDocument(url).promise.then((doc) => { info.textContent = doc.numPages + ' page' + (doc.numPages > 1 ? 's' : ''); return doc.getPage(1); }).then((pg) => {
+    const v = pg.getViewport({ scale: 1 }), sc = 220 / v.width, vp = pg.getViewport({ scale: sc });
+    canvas.width = vp.width; canvas.height = vp.height; return pg.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+  }).catch(() => { canvas.replaceWith(Object.assign(document.createElement('div'), { className: 'mpdf-ic', textContent: 'PDF' })); });
+  if (pdfLib) return go(pdfLib);
+  import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs').then((m) => { m.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs'; pdfLib = m; go(m); })
+    .catch(() => canvas.replaceWith(Object.assign(document.createElement('div'), { className: 'mpdf-ic', textContent: 'PDF' })));
+}
+function mediaEl(url, kind, name) {
+  kind = kind || mediaKind(url);
+  if (kind === 'image') { const i = document.createElement('img'); i.className = 'mimg'; i.src = url; i.loading = 'lazy'; i.alt = name || 'Picture'; i.onclick = () => mediaLightbox(url, 'image'); return i; }
+  if (kind === 'video') {
+    const w = document.createElement('div'); w.className = 'mvid';
+    const v = document.createElement('video'); v.src = url + '#t=0.1'; v.controls = true; v.playsInline = true; v.preload = 'metadata';
+    const fs = document.createElement('button'); fs.type = 'button'; fs.className = 'mfs'; fs.textContent = '⛶'; fs.setAttribute('aria-label', 'Full screen'); fs.onclick = () => { v.pause(); mediaLightbox(url, 'video'); };
+    w.append(v, fs); return w;
+  }
+  const c = document.createElement('div'); c.className = 'mpdf';
+  const cv = document.createElement('canvas'); const meta = document.createElement('div'); meta.className = 'mpdf-m';
+  const nm = document.createElement('b'); nm.textContent = name || decodeURIComponent(String(url).split('?')[0].split('/').pop()).slice(0, 40);
+  const info = document.createElement('small'); info.textContent = 'PDF';
+  const row = document.createElement('div'); row.className = 'mpdf-b';
+  const op = document.createElement('a'); op.href = url; op.target = '_blank'; op.rel = 'noopener'; op.textContent = 'Open';
+  const dl = document.createElement('a'); dl.href = url; dl.target = '_blank'; dl.rel = 'noopener'; dl.setAttribute('download', ''); dl.textContent = '⬇ Download';
+  row.append(op, dl); meta.append(nm, info, row); c.append(cv, meta); cv.onclick = () => window.open(url, '_blank');
+  setTimeout(() => pdfThumb(url, cv, info), 50); return c;
+}
+function mediaAttach(el, text) {
+  if (!el || !text) return; const urls = [...new Set(String(text).match(MEDIA_RE) || [])].slice(0, 6); if (!urls.length) return;
+  const box = document.createElement('div'); box.className = 'mbox'; urls.forEach((u) => box.appendChild(mediaEl(u))); el.appendChild(box);
+  // the bare link itself is not needed under the picture
+  for (const n of [...el.childNodes]) if (n.nodeType === 3) n.textContent = urls.reduce((t, u) => t.split(u).join(''), n.textContent).replace(/\n{3,}/g, '\n\n').trim();
+}
+{ const _add = addMsg; addMsg = function (cls, text, when) { const el = _add(cls, text, when); try { mediaAttach(el, text); } catch (e) { dbg('media ' + (e.message || e)); } return el; }; }
+// PREVIEW ONLY : three samples so Boss can see how they look
+setTimeout(() => { if ($('main').hidden) return; setView('chat'); addMsg('nova', 'Preview \u00b7 how pictures, videos and PDFs show in the chat:\nA photo from WhatsApp\nhttps://swpprjvubgcdsojapaad.supabase.co/storage/v1/object/public/wa-media/bridge/68bca42b-2e9d-4096-a2fa-680215b82821.jpg\nA video / screen recording\nhttps://swpprjvubgcdsojapaad.supabase.co/storage/v1/object/public/wa-media/bridge/22093ccb-294f-4235-97f5-6221a311489f.mp4\nA PDF\nhttps://swpprjvubgcdsojapaad.supabase.co/storage/v1/object/public/wa-media/bridge/43f898a0-367b-491e-b813-13dc96d8f188.pdf'); }, 4000);
+// 3rd Dec 2026 ( Peter ) : Talk mode inside the AERA backend apps ( the NOVA orb opens Nova here with ?embed=voice ).
+// Only the talk screen shows ( orb, what was said, the mic ). It starts listening by itself, and the AERA app can say
+// "talk" ( orb tapped again ) or "stop" ( panel closed : the mic and any live call are switched off, nothing keeps listening ).
+const NOVA_EMBED = new URLSearchParams(location.search).get('embed') === 'voice';
+if (NOVA_EMBED) {
+  document.documentElement.classList.add('embed');
+  const st = document.createElement('style');
+  st.textContent = '.embed .top,.embed #greet,.embed #date,.embed #viewBtn,.embed .hchips,.embed #dash,.embed #lockBanner,.embed #refreshBtn,.embed #clipBtn{display:none!important}'
+    + '.embed .app{padding-top:4px}.embed #main{gap:8px!important}.embed .orb-wrap{transform:scale(.72);margin:-18px 0 -24px}';
+  document.head.appendChild(st);
+  const AERA_ORIGINS = ['https://aeramealprep.net', 'https://www.aeramealprep.net'];
+  const talk = () => { try { setView('chat'); if (live || recording || busy) return; $('mic').click(); } catch (e) { dbg('embed talk ' + (e.message || e)); } };
+  const stop = () => { try { if (live) liveStop(); if (recording) { lastHeardSpeech = false; stopRecording(); } conversationUntil = 0; endConversation(); novaHush(); } catch (e) { dbg('embed stop ' + (e.message || e)); } };
+  window.addEventListener('message', (e) => { if (!AERA_ORIGINS.includes(e.origin) || !e.data) return; if (e.data.nova === 'talk') talk(); if (e.data.nova === 'stop') stop(); });
+  // first open : start talking as soon as Nova is signed in and ready
+  let tries = 0; const go = setInterval(() => { tries++; if (!$('main').hidden) { clearInterval(go); setView('chat'); setTimeout(talk, 600); } else if (tries > 40) clearInterval(go); }, 500);
+  // the panel is hidden → nothing listens
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') stop(); });
+}
 // 3rd Dec 2026 ( Peter ) : WhatsApp in Nova updates the moment anything changes ( Supabase realtime ), not every 10 seconds
 try {
   let rtT = null;
@@ -3331,7 +3440,7 @@ async function openInbox(tab) {
   let o = document.getElementById('inboxSheet');
   if (!o) { o = document.createElement('div'); o.id = 'inboxSheet'; o.style.cssText = 'position:fixed;inset:0;z-index:60;background:var(--bg);color:var(--text);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 12px) 14px 14px'; document.body.appendChild(o); }
   o.hidden = false;
-  const { data: rows } = await sb.from('nova_wa_unread').select('wa_id,line,phone,who,text,status,reply,note,created_at,read_at').order('created_at', { ascending: false }).limit(150);
+  const { data: rows } = await sb.from('nova_wa_unread').select('wa_id,line,phone,who,text,status,reply,note,created_at,read_at,media_url,mtype').order('created_at', { ascending: false }).limit(150);
   const all = rows || [], held = all.filter((r) => r.status === 'held');
   const list = inboxTab === 'held' ? held : all.filter((r) => r.line === inboxTab);
   const un = (l) => all.filter((r) => r.line === l && !r.read_at).length;
@@ -3349,6 +3458,7 @@ async function openInbox(tab) {
       : '<div style="color:var(--muted);font-size:13px;margin-top:4px">Nova is on it…</div>';
     c.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px"><b>' + (r.read_at ? '' : '<span style="color:var(--orange)">● </span>') + ofEsc(r.who || r.phone) + (inboxTab === 'held' ? ' <span style="color:var(--muted);font-weight:400">' + (r.line === 'hotline' ? '☎️ Hotline' : '💬 013') + '</span>' : '') + '</b><span style="color:var(--muted);font-size:12px;white-space:nowrap">' + fmtT(r.created_at) + '</span></div>' +
       '<div style="margin-top:2px">“' + ofEsc((r.text || '').slice(0, 400)) + '”</div>' + st;
+    if (isVoice(r)) { const vb = voiceBtn(r.media_url); vb.style.marginTop = '8px'; c.appendChild(vb); }
     if (r.status === 'held') {
       const row2 = document.createElement('div'); row2.style.cssText = 'display:flex;gap:6px;margin-top:8px;flex-wrap:wrap';
       const rb = document.createElement('button'); rb.type = 'button'; rb.textContent = 'Reply'; rb.style.cssText = 'background:var(--orange);color:#fff;border:0;border-radius:8px;padding:6px 14px;font:inherit;cursor:pointer';
