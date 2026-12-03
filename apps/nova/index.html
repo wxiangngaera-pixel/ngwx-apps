@@ -422,7 +422,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261203-1120a';
+const NOVA_BUILD = 'b20261203-1125a';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -3436,7 +3436,7 @@ async function conAsk(text, shown) {
       const j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error(j.error || 'HTTP ' + r.status);
       const content = j.content || [], calls = content.filter((c) => c.type === 'tool_use');
       say = content.filter((c) => c.type === 'text').map((c) => c.text).join(' ').trim();
-      msgs.push({ role: 'assistant', content });
+      msgs.push({ role: 'assistant', content: content.map((c) => c.type === 'tool_use' ? { type: 'tool_use', id: c.id, name: c.name, input: c.input || {} } : c.type === 'text' ? { type: 'text', text: c.text } : null).filter(Boolean) });
       if (!calls.length) break;
       const results = [];
       for (const c of calls) { const out = await consoleCmd(c.name, c.input || {}); results.push({ type: 'tool_result', tool_use_id: c.id, content: JSON.stringify(out).slice(0, 9000) }); }
