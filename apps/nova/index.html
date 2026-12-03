@@ -459,7 +459,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261203-1300p';
+const NOVA_BUILD = 'b20261203-1305c';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -922,7 +922,7 @@ async function runBrain(body, typed) {
       if (ev.t !== 'say') dbg('brain ' + ev.t + (ev.error ? ' ' + ev.error : ''));
       if (fake) return; // 30th Nov 2026 : the transcriber repeated its own hint : nothing Nova says or does for it is shown, spoken or saved
       if (ev.t === 'heard' && fakeHeard(ev.heard)) { fake = true; dbg('dropped fake heard'); return; }
-      if (ev.t === 'heard') { heard = ev.heard; addMsg('me', ev.heard); if (NOVA_EMBED && ((!pendingFile && (CON_WORDS.test(ev.heard) || (CON_PENDING && (CON_YES.test(ev.heard) || CON_NO.test(ev.heard))))) || conPhotoWanted(ev.heard))) conTaken = true; else if (!pendingFile && (RFQ && RFQ.need) || (COQ && COQ.need) || ((LMQ || INVQ || STQ) ? (OF_YES.test(heard) || OF_NO.test(heard)) : (LM_WORDS.test(heard) || LB_WORDS.test(heard) || INV_WORDS.test(heard) || RF_WORDS.test(heard) || CO_WORDS.test(heard) || ST_WORDS.test(heard)))) lmTaken = true; else if (!pendingFile && aeraAppFor(heard)) appTaken = true; else if (!pendingFile && OF && OF.plan && OF.savedAs && SUBMIT_WORDS.test(heard)) subTaken = true; else if (!pendingFile && previewWanted(heard)) prevTaken = true; else if (!pendingFile && (MAC_WORDS.test(heard) || macOn())) macTaken = true; }
+      if (ev.t === 'heard') { heard = ev.heard; addMsg('me', ev.heard); if (NOVA_EMBED && ((!pendingFile && (CON_WORDS.test(ev.heard) || (CON_PENDING && (CON_YES.test(ev.heard) || CON_NO.test(ev.heard))))) || conPhotoWanted(ev.heard))) { conTaken = true; setTimeout(() => conAsk(ev.heard, true), 0); } else if (!pendingFile && (RFQ && RFQ.need) || (COQ && COQ.need) || ((LMQ || INVQ || STQ) ? (OF_YES.test(heard) || OF_NO.test(heard)) : (LM_WORDS.test(heard) || LB_WORDS.test(heard) || INV_WORDS.test(heard) || RF_WORDS.test(heard) || CO_WORDS.test(heard) || ST_WORDS.test(heard)))) lmTaken = true; else if (!pendingFile && aeraAppFor(heard)) appTaken = true; else if (!pendingFile && OF && OF.plan && OF.savedAs && SUBMIT_WORDS.test(heard)) subTaken = true; else if (!pendingFile && previewWanted(heard)) prevTaken = true; else if (!pendingFile && (MAC_WORDS.test(heard) || macOn())) macTaken = true; }
       else if (macTaken || conTaken || prevTaken || subTaken || appTaken || lmTaken) { /* the Mac Helper / the preview answers this one */ }
       else if (ev.t === 'say') {
         if (said && (said.trim().endsWith(ev.text.trim()) || /^(okay|ok|got it|alright|好的|收到|baik)[^.!?。！？]{0,14}[.!。！]?$/i.test(ev.text.trim()))) return;  // one acknowledgement is enough
@@ -946,7 +946,7 @@ async function runBrain(body, typed) {
   if (appTaken) { talkEnd(); openAeraApp(heard, true); return 'ok'; }
   if (subTaken) { talkEnd(); if (!reopenedSubmit(heard, true)) ask(heard); return 'ok'; }
   if (prevTaken) { talkEnd(); previewShow(heard, true); return 'ok'; }
-  if (conTaken) { talkEnd(); conAsk(heard, true); return 'ok'; }
+  if (conTaken) { talkEnd(); return 'ok'; } // already started when his words came in
   if (macTaken) { talkEnd(); macAsk(heard, true); return 'ok'; }
   let reply = (final && final.reply) || said;
   // the New Order form asks its next question itself, right after Nova's short "Got it"
@@ -3564,6 +3564,7 @@ async function conAsk(text, shown) {
     return;
   }
   setState('thinking', 'Working in the Console…');
+  try { if (!(live && live.dc && live.dc.readyState === 'open')) speak(/[\u4e00-\u9fff]/.test(text) ? '好的老板，我看看。' : 'Okay Boss, checking.'); } catch {}
   CON_HIST.push({ role: 'user', content: text + (pendingFile && /^(image\/|application\/pdf)/.test(pendingFile.mime || '') ? ' [Boss has attached a ' + (/pdf/.test(pendingFile.mime) ? 'PDF' : 'photo') + ': ' + (pendingFile.name || 'file') + ']' : '') }); CON_HIST = CON_HIST.slice(-16);
   let msgs = CON_HIST.slice(), say = '';
   try {
