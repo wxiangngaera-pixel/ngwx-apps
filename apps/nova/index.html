@@ -473,7 +473,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261203-1440';
+const NOVA_BUILD = 'b20261203-1450';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -1583,7 +1583,8 @@ function stName(st, o) { return st === 'cancelled' ? 'CANCELLED' : st === 'deliv
 function stAsk(o, st) { STQ = { o, st };
   const el = novaSay('Mark ' + o.order_no + ' (' + o.customer + ', ' + lmDay(o.date) + ') as ' + stName(st, o) + '? Confirm?');
   if (el) msgBtns(el, [['Confirm', () => stSave(), true], ['Cancel', () => { STQ = null; novaSay('OK Boss, no change.'); }]]); }
-async function stSave() { const Q = STQ; STQ = null; if (!Q) return;
+let STLAST = null;
+async function stSave() { const Q = STQ; STQ = null; if (!Q) return; STLAST = { no: Q.o.order_no, st: Q.st, at: Date.now() };
   try { const j = await jobsCall({ action: 'order_status', id: Q.o.id, status: Q.st });
     novaSay(j.ok ? 'Done, Boss. ' + j.order_no + ' is ' + stName(Q.st, Q.o) + '.' : 'Not changed, Boss: ' + (j.error || 'error') + '.');
   } catch (e) { novaSay('Not changed, Boss: ' + (e.message || e) + '.'); } }
@@ -1627,6 +1628,7 @@ const CANCEL_OK_TOOL_LIVE = { type: 'function', name: 'confirm_cancel', descript
 const GYM_NAME = /(gym|fridge|冰箱|健身|TNT|T ?& ?T|Riot|Grey ?Cloud|马六甲|馬六甲|马拉[哥加歌]|Malacca|Melaka)/i, GYM_DO = /(下单|放(一个|个)?\s*order|帮我\s*order|order\s*给|submit|place|restock|top ?up|补货|补餐|订餐)/i, GYM_ASK = /(多少|几个|几单|看一看|看看|看一下|查|how many|check|list|status)/i;
 // Speech-to-text often mangles gym names ( "TNT 马六甲" heard as "吉点机马拉哥" ) and Boss may split it over two sentences, so remember the
 // last gym he talked about for 5 minutes : "跟回上一个 order" then means that gym.
+const GYM_Q = /(吗|嗎|了没|了沒|有没有|有沒有|多少|几个|幾個|几张|幾張|\?|？|did you|have you|how many|is it|duplicate|取消|cancel)/i;
 const GYM_SAME = /(上一个|上一次|上次|跟回|一样|same|last|previous|repeat)/i;
 let GYM_SEEN = { t: '', at: 0 };
 function gymNote(t) { if (GYM_NAME.test(t || '')) GYM_SEEN = { t: String(t), at: Date.now() }; }
@@ -1649,7 +1651,7 @@ async function gymInfoSay(t, shown) {
 }
 const GYM_TOOL_LIVE = { type: 'function', name: 'gym_order', description: 'Open the Gym Fridge order card. Gym partners ( TNT Fitness Pro, TNT Fitness Pro ( Malacca ) a.k.a. TNT 马六甲, Riot Fitness, The Grey Cloud Fitness Studio ) are NOT customers: never search customers or use order_form for them. Use this ONLY when Boss asks to place / submit a NEW order, restock or top up meals for a gym or its fridge, including "same as last order". For any QUESTION about orders ( what was placed, is it in the Kitchen, how many, which day ) use get_aera_orders ( by date ) or find_aera_order ( by name / number ): they cover EVERY order, Website, Gym Fridge, Coach Plan and New Orders. While the card is open, call it again with when / time to change the delivery day or time on the card. Never place it yourself: only Boss\'s tap or his clear "confirm" places it. The card fills in the gym\'s last order; Boss checks it and taps Place Order or says confirm. Speech may garble the gym name: if he said Malacca / Melaka / 马六甲 or something like it, pass "TNT Fitness Pro Malacca".', parameters: { type: 'object', properties: { gym: { type: 'string', description: 'Gym name as best understood' }, when: { type: 'string', description: 'Delivery day if he said one, e.g. tomorrow, 后天, 5th Dec' }, time: { type: 'string', description: 'Delivery time slot if he said one, as HH:MM-HH:MM, e.g. 09:00-11:00' } }, required: ['gym'] } };
 let GYM = null;
-function gymWanted(t) { return GYM_DO.test(t) && !GYM_ASK.test(t) && (GYM_NAME.test(t) || (GYM_SAME.test(t) && !!gymRecent())); }
+function gymWanted(t) { return GYM_DO.test(t) && !GYM_ASK.test(t) && !GYM_Q.test(t) && !CX_WORDS.test(t) && (GYM_NAME.test(t) || (GYM_SAME.test(t) && !!gymRecent())); }
 function gymDate(t) { t = String(t || ''); const d = (n) => klDay(n);
   if (/后天|day after tomorrow|lusa/i.test(t)) return d(2); if (/明天|tomorrow|esok/i.test(t)) return d(1); if (/今天|today|hari ini/i.test(t)) return d(0);
   const m = t.match(/(\d{1,2})\s*(st|nd|rd|th)?\s*(dec|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov)/i) || t.match(/(\d{1,2})\s*(号|日)/);
@@ -1728,13 +1730,16 @@ function gymEdit(e, shown, t) { if (!shown && t) meSay(t); if (e.date) GYM.date 
   novaSay(say); try { speak(say); } catch {} }
 function gymAsk(t) { return (GYM_ASK.test(t) || /(什么|什麼|哪里|哪裡|在哪|进去|進去|进厨房|進廚房|了吗|了嗎|what|where|which)/i.test(t)) && /(order|订单|訂單|单|單)/i.test(t) && (GYM_NAME.test(t) || /(健身|建森|gym)/i.test(t) || (/(刚刚|剛剛|刚才|just)/i.test(t) && (!!gymRecent() || GYM_PLACED.length > 0))); }
 function lmTry(t, shown) {
-  if (GYM && GYM.gid && gymEditOf(t)) { gymEdit(gymEditOf(t), shown, t); return true; }
+  // 3rd Dec 2026 : an open gym card goes stale after 3 minutes ( later dates / "取消" were changing or closing a card he'd forgotten )
+  if (GYM && Date.now() - (GYM.at || 0) > 180e3 && !GYM.busy) { document.getElementById('gymCard')?.remove(); GYM = null; }
+  // cancelling an ORDER beats the gym card's own "cancel"
+  if (!STQ && CX_WORDS.test(t) && !CX_ASK.test(t)) { if (GYM) { document.getElementById('gymCard')?.remove(); GYM = null; } cxStart(t, shown); return true; }
+  if (GYM && GYM.gid && !GYM_Q.test(t) && gymEditOf(t)) { gymEdit(gymEditOf(t), shown, t); return true; }
   const gymHit = !GYM && gymWanted(t); gymNote(t);
   if (GYM && gymYes(t)) { if (!shown) meSay(t); gymPlace(); return true; }
   if (GYM && CON_NO.test(t) && !CON_YES.test(t)) { if (!shown) meSay(t); document.getElementById('gymCard')?.remove(); GYM = null; novaSay('OK Boss, no gym order.'); return true; }
   if (gymHit) { gymStart(t, shown); return true; }
   if (STQ && (STQ.st === 'cancelled' ? gymYes(t) : OF_YES.test(t))) { if (!shown) meSay(t); stSave(); return true; }
-  if (!STQ && CX_WORDS.test(t) && !CX_ASK.test(t)) { cxStart(t, shown); return true; }
   if (STQ && OF_NO.test(t)) { if (!shown) meSay(t); STQ = null; novaSay('OK Boss, no change.'); return true; }
   if (ST_WORDS.test(t)) { stStart(t, shown); return true; }
   if (COQ && COQ.need === 'confirm') { if (OF_YES.test(t)) { if (!shown) meSay(t); coSave(); return true; } if (OF_NO.test(t)) { if (!shown) meSay(t); COQ = null; novaSay('OK Boss, no change.'); return true; } }
@@ -1855,7 +1860,8 @@ async function liveTool(me, name, args) {
     return { ok: true, note: STQ ? 'The cancel card for ' + STQ.o.order_no + ' is on screen. Ask Boss to say "confirm" or tap Confirm. Nothing is cancelled yet.' : 'Several orders matched, or none: the choices are on screen. Ask Boss which one.' }; }
   if (name === 'confirm_cancel') { const id = me.lastItem, t0 = Date.now();
     while (id && me.heard[id] === undefined && Date.now() - t0 < 2500) await new Promise((r) => setTimeout(r, 100));
-    const said = (id && me.heard[id]) || ''; if (!STQ || STQ.st !== 'cancelled') return { error: 'No cancel is waiting.' };
+    const said = (id && me.heard[id]) || ''; if (!STQ && STLAST && STLAST.st === 'cancelled' && Date.now() - STLAST.at < 20000) return { ok: true, note: 'Already done: ' + STLAST.no + ' is cancelled. Just tell Boss that, in one short sentence.' };
+    if (!STQ || STQ.st !== 'cancelled') return { error: 'No cancel is waiting.' };
     if (!gymYes(said)) return { error: 'Boss has not clearly said "confirm". Ask him to say "confirm", or tap Confirm.' };
     const no = STQ.o.order_no; await stSave(); return { ok: true, note: 'Done: ' + no + ' is cancelled.' }; }
   if (name === 'gym_orders') return await gymInfo(args && args.gym);
