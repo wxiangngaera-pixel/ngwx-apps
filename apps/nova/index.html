@@ -473,7 +473,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261203-1315g';
+const NOVA_BUILD = 'b20261203-1335';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -1754,7 +1754,7 @@ async function onLive(me, ev) {
       break;
     }
     case 'error':
-      console.error('live error', ev.error); addMsg('err', 'Live voice: ' + (ev.error?.message || 'error')); break;
+      console.error('live error', ev.error); if (ev.error?.code === 'response_cancel_not_active' || /no active response/i.test(ev.error?.message || '')) break; addMsg('err', 'Live voice: ' + (ev.error?.message || 'error')); break;
   }
 }
 
