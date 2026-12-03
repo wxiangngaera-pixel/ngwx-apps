@@ -3393,10 +3393,17 @@ function mediaEl(url, kind, name) {
   setTimeout(() => pdfThumb(url, cv, info), 50); return c;
 }
 function mediaAttach(el, text) {
-  if (!el || !text) return; const urls = [...new Set(String(text).match(MEDIA_RE) || [])].slice(0, 6); if (!urls.length) return;
-  const box = document.createElement('div'); box.className = 'mbox'; urls.forEach((u) => box.appendChild(mediaEl(u))); el.appendChild(box);
-  // the bare link itself is not needed under the picture
-  for (const n of [...el.childNodes]) if (n.nodeType === 3) n.textContent = urls.reduce((t, u) => t.split(u).join(''), n.textContent).replace(/\n{3,}/g, '\n\n').trim();
+  if (!el || !text) return; MEDIA_RE.lastIndex = 0; if (!MEDIA_RE.test(String(text))) return;
+  // each picture / video / PDF goes exactly where its link was in the message
+  for (const n of [...el.childNodes]) {
+    if (n.nodeType !== 3) continue; const t = n.textContent; MEDIA_RE.lastIndex = 0; if (!MEDIA_RE.test(t)) continue;
+    const frag = document.createDocumentFragment(); let last = 0; MEDIA_RE.lastIndex = 0; let m, k = 0;
+    while ((m = MEDIA_RE.exec(t)) && k < 6) { k++;
+      const before = t.slice(last, m.index).replace(/\n$/, ''); if (before) frag.appendChild(document.createTextNode(before));
+      const box = document.createElement('div'); box.className = 'mbox'; box.appendChild(mediaEl(m[0])); frag.appendChild(box); last = m.index + m[0].length; }
+    const rest = t.slice(last).replace(/^\n/, ''); if (rest) frag.appendChild(document.createTextNode(rest));
+    n.replaceWith(frag);
+  }
 }
 { const _add = addMsg; addMsg = function (cls, text, when) { const el = _add(cls, text, when); try { mediaAttach(el, text); } catch (e) { dbg('media ' + (e.message || e)); } return el; }; }
 // PREVIEW ONLY : three samples so Boss can see how they look
