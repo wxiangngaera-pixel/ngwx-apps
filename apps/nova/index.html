@@ -473,7 +473,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261203-1425';
+const NOVA_BUILD = 'b20261203-1440';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -1576,10 +1576,10 @@ async function coStart(t, shown) { if (t && !shown) meSay(t);
     if (ps.length === 1) return go(ps[0]); const el = novaSay('Which account, Boss?'); if (el) msgBtns(el, ps.map((p) => [(p.name || '—') + ' · ' + p.email, () => go(p)]));
   } catch (e) { addMsg('err', 'Couldn’t check: ' + (e.message || e)); } }
 // 1st Dec 2026 : "Nova, mark Terrence's order picked up / AK-… delivered / packed / out for delivery" : the Orders page's status picker, after Confirm
-const ST_MAP = [['delivered', /\b(delivered|picked ?up|collected|received)\b|已送|送到了|送达|送達|已取|取了|拿了|领了|領了|sudah (hantar|ambil)/i], ['out', /\bout for delivery\b|\bon the way\b|出发了|出發了|在路上|送出去/i], ['packed', /\bpacked\b|打包好|包好了|siap bungkus/i], ['in_kitchen', /\bprepping\b|开始做|開始做/i]];
-const ST_WORDS = /\b(mark|set|change|update)\b.{0,50}\b(delivered|picked ?up|collected|packed|out for delivery|prepping)\b|(标记|標記|设为|設為|改成).{0,20}(送到|已取|打包|出发|出發)|(订单|單|order).{0,20}(已送到|送到了|已取|取了|拿了|打包好|出发了)/i;
+const ST_MAP = [['delivered', /\b(delivered|picked ?up|collected|received)\b|已送|送到了|送达|送達|已取(?!消)|取了|拿了|领了|領了|sudah (hantar|ambil)/i], ['out', /\bout for delivery\b|\bon the way\b|出发了|出發了|在路上|送出去/i], ['packed', /\bpacked\b|打包好|包好了|siap bungkus/i], ['in_kitchen', /\bprepping\b|开始做|開始做/i]];
+const ST_WORDS = /\b(mark|set|change|update)\b.{0,50}\b(delivered|picked ?up|collected|packed|out for delivery|prepping)\b|(标记|標記|设为|設為|改成).{0,20}(送到|已取(?!消)|打包|出发|出發)|(订单|單|order).{0,20}(已送到|送到了|已取(?!消)|取了|拿了|打包好|出发了)/i;
 let STQ = null;
-function stName(st, o) { return st === 'delivered' ? (o.type === 'pickup' ? 'Picked up' : 'Delivered') : st === 'out' ? 'Out for Delivery' : st === 'packed' ? 'Packed' : 'Prepping'; }
+function stName(st, o) { return st === 'cancelled' ? 'CANCELLED' : st === 'delivered' ? (o.type === 'pickup' ? 'Picked up' : 'Delivered') : st === 'out' ? 'Out for Delivery' : st === 'packed' ? 'Packed' : 'Prepping'; }
 function stAsk(o, st) { STQ = { o, st };
   const el = novaSay('Mark ' + o.order_no + ' (' + o.customer + ', ' + lmDay(o.date) + ') as ' + stName(st, o) + '? Confirm?');
   if (el) msgBtns(el, [['Confirm', () => stSave(), true], ['Cancel', () => { STQ = null; novaSay('OK Boss, no change.'); }]]); }
@@ -1598,6 +1598,29 @@ async function stStart(t, shown) { if (t && !shown) meSay(t);
     if (os.length === 1) return stAsk(os[0], st);
     const el = novaSay('Which order, Boss?'); if (el) msgBtns(el, os.map((o) => [o.order_no + ' · ' + o.customer + ' · ' + lmDay(o.date), () => stAsk(o, st)]));
   } catch (e) { addMsg('err', 'Couldn’t check the order: ' + (e.message || e)); } }
+// 3rd Dec 2026 ( Peter ) : Cancel an order ( any kind : Website, Gym Fridge, Coach Plan, New Order ) : "帮我cancel掉 26EF", "cancel TNT 的订单, 留下最新的".
+// Shows the order and waits for his tap or a clear "confirm". Delivered orders can't be cancelled. Duplicates : "keep the newest / oldest".
+const CX_WORDS = /(cancel|取消|作废|作廢|batal).{0,30}(订单|訂單|order|单|單|GYM-|AK-|AERA-|\b[A-Z0-9]{4}\b|TNT|gym|健身|冰箱|那个|那張|那张|其中)|(订单|訂單|order|单|單).{0,30}(cancel掉|取消掉|cancel it|取消它|cancel one|取消一个|取消其中)/i;
+const CX_ASK = /(吗|嗎|了没|了沒|有没有|有沒有|\?|？|did you|have you|is it|was it|already|已经取消|已經取消|已取消)/i;
+async function cxStart(t, shown, quiet) { if (t && !shown) meSay(t);
+  const no = (/(AK|AERA|GYM)-[A-Z0-9-]+/i.exec(t) || [])[0] || ((/\b(?=[A-Z0-9]*\d)[A-Z0-9]{4}\b/i.exec(t.replace(/\b(19|20)\d\d\b/g, '')) || [])[0]);
+  let q = no; if (!q) { if (/malacca|melaka|马六甲|馬六甲|马拉[哥加歌]/i.test(t)) q = 'Malacca'; else if (/TNT|T ?& ?T/i.test(t)) q = 'TNT'; else if (/riot/i.test(t)) q = 'Riot'; else if (/grey ?cloud/i.test(t)) q = 'Grey Cloud';
+    else q = String(t).replace(/(cancel|取消|作废|作廢|batal|掉|帮我|幫我|please|can you|nova|the|order|orders|订单|訂單|一下|吧|啦|那个|那個|其中|一个|一個|的|keep|留下|最新|newest|latest|oldest|最旧|最舊)/gi, ' ').replace(/\s+/g, ' ').trim(); }
+  if (!no && q && !/[A-Za-z]/.test(q)) { const r = gymRecent(); q = !r ? '' : /malacca|melaka|马六甲|馬六甲|马拉[哥加歌]/i.test(r) ? 'Malacca' : /TNT|T ?& ?T/i.test(r) ? 'TNT' : /riot/i.test(r) ? 'Riot' : /grey ?cloud/i.test(r) ? 'Grey Cloud' : ''; }
+  if (!q || q.length < 2) { novaSay('Which order should I cancel, Boss? Say the order number or the name.'); return; }
+  let j; try { j = await jobsCall({ action: 'order_find', query: q }); } catch (e) { addMsg('err', 'Couldn’t check the order: ' + (e.message || e)); return; }
+  if (!j.ok) { novaSay('Boss, ' + (j.error || 'I couldn’t check the order') + '.'); return; }
+  let os = (j.orders || []).filter((o) => !['cancelled', 'delivered', 'refunded'].includes(o.status));
+  if (!os.length) { const say = 'Boss, there’s no open order for ' + q + ' to cancel.'; novaSay(say); try { speak(say); } catch {} return; }
+  const hm = (o) => o.created ? klFmt(o.created, { hour: 'numeric', minute: '2-digit' }) : '';
+  const keepNew = /(留下|keep|保留).{0,6}(最新|newest|latest|后面|後面|新的)/i.test(t), keepOld = /(留下|keep|保留).{0,6}(最旧|最舊|oldest|first|前面|旧的|舊的|第一)/i.test(t);
+  if ((keepNew || keepOld) && os.length > 1) { const day = os[0].date; const same = os.filter((o) => o.date === day).sort((a, b) => String(a.created).localeCompare(String(b.created)));
+    if (same.length > 1) os = keepNew ? same.slice(0, -1) : same.slice(1); }
+  if (os.length === 1) { stAsk(os[0], 'cancelled'); if (!quiet) try { speak('Cancel ' + os[0].order_no + '? Say confirm or tap Confirm.'); } catch {} return; }
+  const el = novaSay('Which order should I cancel, Boss?'); if (el) msgBtns(el, os.map((o) => [o.order_no + ' · ' + o.customer + ' · ' + lmDay(o.date) + ' ' + (o.slot || '') + (hm(o) ? ' · made ' + hm(o) : ''), () => stAsk(o, 'cancelled')]));
+  if (!quiet) try { speak('Boss, there are ' + os.length + ' orders. Tap the one to cancel.'); } catch {} }
+const CANCEL_TOOL_LIVE = { type: 'function', name: 'cancel_order', description: 'Start cancelling an order ( any kind ) when Boss asks to cancel one. It shows the order with a Confirm button; nothing is cancelled until Boss taps Confirm or clearly says "confirm" ( then call confirm_cancel ). Delivered orders can\'t be cancelled.', parameters: { type: 'object', properties: { order: { type: 'string', description: 'Order number ( or its last 4 ), customer or gym name' }, keep: { type: 'string', enum: ['newest', 'oldest', ''], description: 'For duplicates: which one to keep' } }, required: ['order'] } };
+const CANCEL_OK_TOOL_LIVE = { type: 'function', name: 'confirm_cancel', description: 'Only after Boss himself clearly said "confirm" for the cancel card on screen.', parameters: { type: 'object', properties: {} } };
 // 3rd Dec 2026 ( Peter ) : Gym Fridge orders ( "order for TNT Fitness Pro Malacca, same as last time" ). Gyms are not customers, so the
 // New Order form could not find them. A Gym Order card opens with the gym's last order filled in : change meals, date or time, then
 // Place Order ( or say "confirm" ). Placed as Peter in the Kitchen ( it goes straight to Prepping, like a gym's own order ).
@@ -1710,7 +1733,8 @@ function lmTry(t, shown) {
   if (GYM && gymYes(t)) { if (!shown) meSay(t); gymPlace(); return true; }
   if (GYM && CON_NO.test(t) && !CON_YES.test(t)) { if (!shown) meSay(t); document.getElementById('gymCard')?.remove(); GYM = null; novaSay('OK Boss, no gym order.'); return true; }
   if (gymHit) { gymStart(t, shown); return true; }
-  if (STQ && OF_YES.test(t)) { if (!shown) meSay(t); stSave(); return true; }
+  if (STQ && (STQ.st === 'cancelled' ? gymYes(t) : OF_YES.test(t))) { if (!shown) meSay(t); stSave(); return true; }
+  if (!STQ && CX_WORDS.test(t) && !CX_ASK.test(t)) { cxStart(t, shown); return true; }
   if (STQ && OF_NO.test(t)) { if (!shown) meSay(t); STQ = null; novaSay('OK Boss, no change.'); return true; }
   if (ST_WORDS.test(t)) { stStart(t, shown); return true; }
   if (COQ && COQ.need === 'confirm') { if (OF_YES.test(t)) { if (!shown) meSay(t); coSave(); return true; } if (OF_NO.test(t)) { if (!shown) meSay(t); COQ = null; novaSay('OK Boss, no change.'); return true; } }
@@ -1766,7 +1790,7 @@ async function onLive(me, ev) {
     case 'session.created': {
       // 28th Nov 2026 : give the live voice the MacBook tool too ( keeps all its other tools )
       const t = (ev.session && ev.session.tools) || [];
-      if (!t.some((x) => x.name === 'mac')) liveSend(me, { type: 'session.update', session: { type: 'realtime', audio: { input: { turn_detection: { type: 'semantic_vad', eagerness: 'low', create_response: !me.hold, interrupt_response: true } } }, tools: [...t, MAC_TOOL_LIVE, GYM_TOOL_LIVE, GYM_INFO_TOOL_LIVE, ...(NOVA_EMBED ? [CONSOLE_TOOL_LIVE] : [])] } });
+      if (!t.some((x) => x.name === 'mac')) liveSend(me, { type: 'session.update', session: { type: 'realtime', audio: { input: { turn_detection: { type: 'semantic_vad', eagerness: 'low', create_response: !me.hold, interrupt_response: true } } }, tools: [...t, MAC_TOOL_LIVE, GYM_TOOL_LIVE, GYM_INFO_TOOL_LIVE, CANCEL_TOOL_LIVE, CANCEL_OK_TOOL_LIVE, ...(NOVA_EMBED ? [CONSOLE_TOOL_LIVE] : [])] } });
       if (NOVA_EMBED) liveSend(me, { type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: 'NOVA APP NOTE: Boss has his AERA Kitchen Console open right now and you are inside it. Use the console tool to open pages, find and open orders and read the screen. Never guess what is on screen: read it. Order changes ( status, delivery date / slot / address, notes ) ticks ( Kitchen Docket prep items, Cook & Pack boxes ) and forms ( expenses, supplier invoices, Mark Paid, stock count, wastage ) are prepared with the console tool and wait for him to say confirm. After each confirmed task a proof photo of the screen appears in the chat. Other changes are not possible yet: open the right place and say they are coming next.' }] } });
       liveSend(me, { type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: 'NOVA APP NOTE: You CAN work on Boss\'s MacBook with the mac tool (find, list, open, read files in Downloads, Desktop, Documents; open apps and websites; look at his screen when he asks; run his Mac Shortcuts; move, rename or trash a file after he clicks Allow on the Mac). Never say you can\'t control his computer. If he doesn\'t say which file, use find or list first and ask which one.' }] } });
       // 30th Nov 2026 : one short acknowledgement at most, only before a slow lookup ( it used to say two "OK Boss" lines before most answers )
@@ -1827,6 +1851,13 @@ async function onLive(me, ev) {
 
 // The live voice's tools. Actions never run unless Boss himself said "confirm" (or taps Confirm).
 async function liveTool(me, name, args) {
+  if (name === 'cancel_order') { await cxStart('cancel ' + String(args.order || '') + (args.keep === 'newest' ? ' keep newest' : args.keep === 'oldest' ? ' keep oldest' : ''), true, true);
+    return { ok: true, note: STQ ? 'The cancel card for ' + STQ.o.order_no + ' is on screen. Ask Boss to say "confirm" or tap Confirm. Nothing is cancelled yet.' : 'Several orders matched, or none: the choices are on screen. Ask Boss which one.' }; }
+  if (name === 'confirm_cancel') { const id = me.lastItem, t0 = Date.now();
+    while (id && me.heard[id] === undefined && Date.now() - t0 < 2500) await new Promise((r) => setTimeout(r, 100));
+    const said = (id && me.heard[id]) || ''; if (!STQ || STQ.st !== 'cancelled') return { error: 'No cancel is waiting.' };
+    if (!gymYes(said)) return { error: 'Boss has not clearly said "confirm". Ask him to say "confirm", or tap Confirm.' };
+    const no = STQ.o.order_no; await stSave(); return { ok: true, note: 'Done: ' + no + ' is cancelled.' }; }
   if (name === 'gym_orders') return await gymInfo(args && args.gym);
   if (name === 'gym_order' || (name === 'prepare_action' && args && args.type === 'order_form' && GYM_NAME.test(JSON.stringify(args)))) {
     if (name === 'gym_order' && GYM && GYM.gid) { const e = gymEditOf(String(args.when || '') + ' ' + String(args.time || '')) || {}; if (/^\d{2}:\d{2}-\d{2}:\d{2}$/.test(String(args.time || ''))) e.slot = args.time; if (e.date) GYM.date = e.date; if (e.slot) GYM.slot = e.slot; gymCard();
