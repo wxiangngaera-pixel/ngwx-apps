@@ -459,7 +459,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261203-pics-preview';
+const NOVA_BUILD = 'b20261203-pics-preview2';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -2776,7 +2776,7 @@ async function mealPicsLoad() {
   if (MEALPICS || MEALPICS_BUSY) return; MEALPICS_BUSY = true;
   try {
     const j = JSON.parse((await brainCall({ mode: 'tool', name: 'aera_query', args: { source: 'coll:meals', limit: 50 } })).output);
-    MEALPICS = (j.rows || []).filter((r) => /^https?:\/\//.test(String(r.imageUrl || '')) && r.available !== false).map((r) => {
+    MEALPICS = (j.rows || []).filter((r) => /^https?:\/\//.test(String(r.imageUrl || ''))).map((r) => {
       let items = r.items; if (typeof items === 'string') { try { items = JSON.parse(items); } catch { items = []; } }
       return { name: String(r.name || '').replace(/\s*\(\s*(FAT LOSS|MASS GAIN|MAINTAIN|MAINTENANCE)\s*\)\s*$/i, ''), img: r.imageUrl, codes: (Array.isArray(items) ? items : []).map((i) => String(i.recipe || '').replace(/-/g, '').slice(0, 6).toLowerCase()) };
     });
@@ -2789,7 +2789,7 @@ function mealPicFor(m) {
   let best = null, bs = 0;
   for (const p of MEALPICS) {
     let sc = 0; codes.forEach((c, i) => { if (c && p.codes.includes(c)) sc += i === 0 ? 5 : 2; });
-    const pn = p.name.toLowerCase(); names.forEach((n, i) => { const w = n.split(/[^a-z]+/).filter((x) => x.length > 3); if (w.some((x) => pn.includes(x))) sc += i === 0 ? 2 : 0.5; });
+    const pn = p.name.toLowerCase(); names.forEach((n, i) => { const w = n.split(/[^a-z]+/).filter((x) => x.length > 3 && !/^(baked|pan|seared|sweated|steamed|grilled|fried|fillet|whole|sliced|cubed|ground|with|sauce|homemade|orange|white|brown|mixed|fresh|style)$/.test(x)); if (w.some((x) => pn.includes(x))) sc += i === 0 ? 2 : 0.5; });
     if (sc > bs) { bs = sc; best = p; }
   }
   return bs >= 2 ? best : null;
