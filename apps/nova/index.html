@@ -473,7 +473,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261203-1430';
+const NOVA_BUILD = 'b20261203-1420';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -1203,7 +1203,7 @@ function saveOne(role, content) { if (content) sb.from('nova_messages').insert({
 function liveHoldWanted() { return !!(pendingFile || PEEK || (OF && OF.localQ)); }
 function liveHoldSync() {
   const me = live; if (!me || !me.dc || me.dc.readyState !== 'open') return; const h = liveHoldWanted(); if (h === me.hold) return; me.hold = h;
-  liveSend(me, { type: 'session.update', session: { type: 'realtime', audio: { input: { turn_detection: { type: 'semantic_vad', eagerness: 'high', create_response: !h, interrupt_response: true } } } } });
+  liveSend(me, { type: 'session.update', session: { type: 'realtime', audio: { input: { turn_detection: { type: 'semantic_vad', eagerness: 'low', create_response: !h, interrupt_response: true } } } } });
 }
 setInterval(liveHoldSync, 400);
 // 30th Nov 2026 : Nova answers in the language Boss is speaking now ( it drifted into English after the app's own English lines )
@@ -1767,7 +1767,7 @@ async function onLive(me, ev) {
     case 'session.created': {
       // 28th Nov 2026 : give the live voice the MacBook tool too ( keeps all its other tools )
       const t = (ev.session && ev.session.tools) || [];
-      if (!t.some((x) => x.name === 'mac')) liveSend(me, { type: 'session.update', session: { type: 'realtime', tools: [...t, MAC_TOOL_LIVE, GYM_TOOL_LIVE, GYM_INFO_TOOL_LIVE, ...(NOVA_EMBED ? [CONSOLE_TOOL_LIVE] : [])] } });
+      if (!t.some((x) => x.name === 'mac')) liveSend(me, { type: 'session.update', session: { type: 'realtime', audio: { input: { turn_detection: { type: 'semantic_vad', eagerness: 'low', create_response: !me.hold, interrupt_response: true } } }, tools: [...t, MAC_TOOL_LIVE, GYM_TOOL_LIVE, GYM_INFO_TOOL_LIVE, ...(NOVA_EMBED ? [CONSOLE_TOOL_LIVE] : [])] } });
       if (NOVA_EMBED) liveSend(me, { type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: 'NOVA APP NOTE: Boss has his AERA Kitchen Console open right now and you are inside it. Use the console tool to open pages, find and open orders and read the screen. Never guess what is on screen: read it. Order changes ( status, delivery date / slot / address, notes ) ticks ( Kitchen Docket prep items, Cook & Pack boxes ) and forms ( expenses, supplier invoices, Mark Paid, stock count, wastage ) are prepared with the console tool and wait for him to say confirm. After each confirmed task a proof photo of the screen appears in the chat. Other changes are not possible yet: open the right place and say they are coming next.' }] } });
       liveSend(me, { type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: 'NOVA APP NOTE: You CAN work on Boss\'s MacBook with the mac tool (find, list, open, read files in Downloads, Desktop, Documents; open apps and websites; look at his screen when he asks; run his Mac Shortcuts; move, rename or trash a file after he clicks Allow on the Mac). Never say you can\'t control his computer. If he doesn\'t say which file, use find or list first and ask which one.' }] } });
       // 30th Nov 2026 : one short acknowledgement at most, only before a slow lookup ( it used to say two "OK Boss" lines before most answers )
@@ -1857,7 +1857,14 @@ async function liveTool(me, name, args) {
     if (action === 'cancel') CON_PENDING = null;
     return conNote(await consoleCmd(action, rest));
   }
-  if (name === 'end_call') { setTimeout(() => { if (live === me) liveStop('Live call ended'); }, 1800); return { ok: true }; }
+  if (name === 'end_call') {
+    // 3rd Dec 2026 : misheard words ( "蛋蛋", "割定单" ) were ending the call. Only end when Boss himself clearly said so.
+    const id = me.lastItem, t0 = Date.now();
+    while (id && me.heard[id] === undefined && Date.now() - t0 < 2500) await new Promise((r) => setTimeout(r, 100));
+    const said = (id && me.heard[id]) || '';
+    if (!/(bye|拜拜|再见|再見|挂了|挂掉|掛|收线|收線|结束通话|結束通話|结束|結束|关掉|關掉|收工|end (the )?call|hang ?up|stop (the )?call|that'?s all|没事了|沒事了|ok(ay)? done)/i.test(said)) {
+      dbg('end_call refused: ' + said.slice(0, 40)); return { ok: false, note: 'Boss did NOT ask to end the call ( he said: "' + said.slice(0, 80) + '" ). Do not end it. Say "Sorry Boss, I\u2019m still here" and ask him to repeat what he needs.' }; }
+    setTimeout(() => { if (live === me) liveStop('Live call ended'); }, 1800); return { ok: true }; }
   if (name === 'cancel_action') { if (pendingAction && !pendingAction.settled) pendingAction.cancel(); pendingAction = null; return { ok: true }; }
   if (name === 'confirm_action') {
     const entry = pendingAction;
@@ -2312,7 +2319,8 @@ function watchSilence(stream) {
     const loud = Math.sqrt(sum / data.length) > 0.04;
     if (loud) { heardSpeech = true; lastHeardSpeech = true; quietSince = Date.now(); }
     const quietFor = Date.now() - quietSince;
-    if ((heardSpeech && quietFor > 1000) || (!heardSpeech && Date.now() - started > noSpeechLimit) || Date.now() - started > (recordTarget === 'followup' ? 15000 : 30000)) {
+    if ((heardSpeech && quietFor > 1700) || // 3rd Dec 2026 : 1 s cut Boss off mid-sentence
+        (!heardSpeech && Date.now() - started > noSpeechLimit) || Date.now() - started > (recordTarget === 'followup' ? 15000 : 30000)) {
       clearInterval(t); close(); stopRecording(); unlockVoice();
     }
   }, 100);
