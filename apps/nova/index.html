@@ -422,7 +422,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261203-1140a';
+const NOVA_BUILD = 'b20261203-1200a';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -1587,7 +1587,7 @@ async function onLive(me, ev) {
       // 28th Nov 2026 : give the live voice the MacBook tool too ( keeps all its other tools )
       const t = (ev.session && ev.session.tools) || [];
       if (!t.some((x) => x.name === 'mac')) liveSend(me, { type: 'session.update', session: { type: 'realtime', tools: [...t, MAC_TOOL_LIVE, ...(NOVA_EMBED ? [CONSOLE_TOOL_LIVE] : [])] } });
-      if (NOVA_EMBED) liveSend(me, { type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: 'NOVA APP NOTE: Boss has his AERA Kitchen Console open right now and you are inside it. Use the console tool to open pages, find and open orders and read the screen. Never guess what is on screen: read it. Order changes ( status, delivery date / slot / address, notes ) are prepared with the console tool and wait for him to say confirm. Other changes are not possible yet: open the right place and say they are coming next.' }] } });
+      if (NOVA_EMBED) liveSend(me, { type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: 'NOVA APP NOTE: Boss has his AERA Kitchen Console open right now and you are inside it. Use the console tool to open pages, find and open orders and read the screen. Never guess what is on screen: read it. Order changes ( status, delivery date / slot / address, notes ) and ticks ( Kitchen Docket prep items, Cook & Pack boxes ) are prepared with the console tool and wait for him to say confirm. After each confirmed task a proof photo of the screen appears in the chat. Other changes are not possible yet: open the right place and say they are coming next.' }] } });
       liveSend(me, { type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: 'NOVA APP NOTE: You CAN work on Boss\'s MacBook with the mac tool (find, list, open, read files in Downloads, Desktop, Documents; open apps and websites; look at his screen when he asks; run his Mac Shortcuts; move, rename or trash a file after he clicks Allow on the Mac). Never say you can\'t control his computer. If he doesn\'t say which file, use find or list first and ask which one.' }] } });
       // 30th Nov 2026 : one short acknowledgement at most, only before a slow lookup ( it used to say two "OK Boss" lines before most answers )
       liveSend(me, { type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: 'NOVA APP NOTE ( how to sound ): Answer straight away. Say a short acknowledgement ( 2-4 words, e.g. "好的老板，我看看。" or "Okay Boss, checking." ) ONLY before a slow lookup ( AERA data, WhatsApp chats, the Mac, the web ). Never before prepare_action or order_form, never two acknowledgements in a row, never describe what you are about to do ( no "我先把…整理一下", no "let me…" ). After an order_form update, only ask the next question the result gives, with no "Okay Boss" before it. Keep every answer to 1-2 short sentences unless he asks for detail; do not repeat what he said, do not explain your steps, and never end with an offer like "If you want..." or "Let me know...".' }] } });
@@ -3422,7 +3422,26 @@ function mediaAttach(el, text) {
     n.replaceWith(frag);
   }
 }
-{ const _add = addMsg; addMsg = function (cls, text, when) { const el = _add(cls, text, when); try { mediaAttach(el, text); } catch (e) { dbg('media ' + (e.message || e)); } return el; }; }
+// 3rd Dec 2026 ( Peter ) : proof photos of finished Console tasks are kept privately ( nova-proof, Boss only ) : [proof:path] shows the picture
+function proofAttach(el, text) {
+  const m = String(text || '').match(/\[proof:([\w\/.-]+)\]/); if (!el || !m) return;
+  for (const n of [...el.childNodes]) if (n.nodeType === 3) n.textContent = n.textContent.replace(m[0], '').replace(/\n+$/, '');
+  const box = document.createElement('div'); box.className = 'mbox'; el.appendChild(box);
+  sb.storage.from('nova-proof').createSignedUrl(m[1], 3600).then(({ data }) => { if (data && data.signedUrl) { const i = mediaEl(data.signedUrl, 'image', 'Proof'); box.appendChild(i); } }).catch(() => {});
+}
+{ const _add = addMsg; addMsg = function (cls, text, when) { const el = _add(cls, text, when); try { mediaAttach(el, text); proofAttach(el, text); } catch (e) { dbg('media ' + (e.message || e)); } return el; }; }
+addEventListener('message', async (e) => {
+  if (!/^https:\/\/(www\.)?aeramealprep\.net$/.test(e.origin) || !e.data || !e.data.novaProof) return;
+  const pf = e.data.novaProof; if (!/^data:image\/jpeg;base64,/.test(pf.img || '')) return;
+  let line = '\u2705 ' + String(pf.done || 'Done').slice(0, 160);
+  try {
+    const bin = atob(pf.img.split(',')[1]), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const path = new Date().toISOString().slice(0, 10) + '/' + Date.now() + '.jpg';
+    const { error } = await sb.storage.from('nova-proof').upload(path, new Blob([u8], { type: 'image/jpeg' }), { contentType: 'image/jpeg' });
+    if (error) throw error; line += '\n[proof:' + path + ']';
+    addMsg('nova', line); saveOne('assistant', line);
+  } catch (err) { const el = addMsg('nova', line + ' ( proof photo not saved: ' + (err.message || err) + ' )'); if (el) { const b = document.createElement('div'); b.className = 'mbox'; b.appendChild(mediaEl(pf.img, 'image', 'Proof')); el.appendChild(b); } }
+});
 // 3rd Dec 2026 ( Peter ) : Nova's hands in the AERA Console ( step 1 : look and move only ). In talk mode ( the NOVA orb ) Nova asks the
 // Console page to open pages, find / open orders and read the screen; nova-console decides each next step. Nothing is saved.
 const CON_WORDS = /\b(open|go to|show|find|search|look|check|read|page|order|orders|docket|prep|packing|stock|wastage|expenses?|bills?|pending|invoice|suppliers?|customer|console|screen)\b|打开|开|找|查|看|订单|页面|备料|库存|开支|账单|buka|cari|tengok|pesanan/i;
@@ -3472,8 +3491,8 @@ async function conAsk(text, shown) {
   setState(null, 'Tap the mic to talk'); addMsg('nova', say); history.push({ role: 'user', content: text }, { role: 'assistant', content: say }); saveOne('user', text); saveOne('assistant', say);
   try { speak(say); } catch {}
 }
-const CONSOLE_TOOL_LIVE = { type: 'function', name: 'console', description: 'Work in Boss\'s AERA Kitchen Console that is open on his screen right now: list_pages, go_page ( page name, add YYYY-MM-DD for Kitchen Docket / Packing / Prep Progress ), find_order ( name, order number, phone, date or status ), open_order ( order_id ), read_screen. Order changes are only PREPARED and wait for his confirm: prepare_status ( order_id, status: new, awaiting_pay, paid, payfail, in_kitchen, packed, out, delivered, cancelled ), prepare_delivery ( order_id, and any of date YYYY-MM-DD, slot e.g. 11:00-13:00, address, type delivery or pickup ), prepare_notes ( order_id, notes, mode append or replace ). After preparing, read the change back in one sentence and ask "Confirm?". Only when Boss himself says "confirm" call action confirm. If he says cancel, call action cancel.',
-  parameters: { type: 'object', properties: { action: { type: 'string', enum: ['list_pages', 'go_page', 'find_order', 'open_order', 'read_screen', 'prepare_status', 'prepare_delivery', 'prepare_notes', 'confirm', 'cancel'] }, page: { type: 'string' }, query: { type: 'string' }, order_id: { type: 'string' }, status: { type: 'string' }, date: { type: 'string' }, slot: { type: 'string' }, address: { type: 'string' }, type: { type: 'string' }, notes: { type: 'string' }, mode: { type: 'string' } }, required: ['action'] } };
+const CONSOLE_TOOL_LIVE = { type: 'function', name: 'console', description: 'Work in Boss\'s AERA Kitchen Console that is open on his screen right now: list_pages, go_page ( page name, add YYYY-MM-DD for Kitchen Docket / Packing / Prep Progress ), find_order ( name, order number, phone, date or status ), open_order ( order_id ), read_screen. Order changes are only PREPARED and wait for his confirm: prepare_status ( order_id, status: new, awaiting_pay, paid, payfail, in_kitchen, packed, out, delivered, cancelled ), prepare_delivery ( order_id, and any of date YYYY-MM-DD, slot e.g. 11:00-13:00, address, type delivery or pickup ), prepare_notes ( order_id, notes, mode append or replace ), and on a page with tick boxes ( Kitchen Docket, Cook & Pack / Packing, Prep Progress ): list_ticks then prepare_ticks ( items: the numbers i from list_ticks, or match: words of the items, tick: true to tick or false to untick ). After preparing, read the change back in one sentence and ask "Confirm?". Only when Boss himself says "confirm" call action confirm. If he says cancel, call action cancel.',
+  parameters: { type: 'object', properties: { action: { type: 'string', enum: ['list_pages', 'go_page', 'find_order', 'open_order', 'read_screen', 'prepare_status', 'prepare_delivery', 'prepare_notes', 'list_ticks', 'prepare_ticks', 'confirm', 'cancel'] }, items: { type: 'array', items: { type: 'integer' } }, match: { type: 'string' }, tick: { type: 'boolean' }, page: { type: 'string' }, query: { type: 'string' }, order_id: { type: 'string' }, status: { type: 'string' }, date: { type: 'string' }, slot: { type: 'string' }, address: { type: 'string' }, type: { type: 'string' }, notes: { type: 'string' }, mode: { type: 'string' } }, required: ['action'] } };
 // 3rd Dec 2026 ( Peter ) : Talk mode inside the AERA backend apps ( the NOVA orb opens Nova here with ?embed=voice ).
 // Only the talk screen shows ( orb, what was said, the mic ). It starts listening by itself, and the AERA app can say
 // "talk" ( orb tapped again ) or "stop" ( panel closed : the mic and any live call are switched off, nothing keeps listening ).
