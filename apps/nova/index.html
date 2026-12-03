@@ -473,7 +473,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261203-1350';
+const NOVA_BUILD = 'b20261203-1400';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -936,7 +936,7 @@ async function runBrain(body, typed) {
       if (ev.t !== 'say') dbg('brain ' + ev.t + (ev.error ? ' ' + ev.error : ''));
       if (fake) return; // 30th Nov 2026 : the transcriber repeated its own hint : nothing Nova says or does for it is shown, spoken or saved
       if (ev.t === 'heard' && fakeHeard(ev.heard)) { fake = true; dbg('dropped fake heard'); return; }
-      if (ev.t === 'heard') { heard = ev.heard; addMsg('me', ev.heard); if (NOVA_EMBED && ((!pendingFile && (CON_WORDS.test(ev.heard) || (CON_PENDING && (CON_YES.test(ev.heard) || CON_NO.test(ev.heard))))) || conPhotoWanted(ev.heard))) { conTaken = true; setTimeout(() => conAsk(ev.heard, true), 0); } else if (!pendingFile && (RFQ && RFQ.need) || (COQ && COQ.need) || ((LMQ || INVQ || STQ) ? (OF_YES.test(heard) || OF_NO.test(heard)) : (gymWanted(heard) || (GYM && (CON_YES.test(heard) || CON_NO.test(heard))) || LM_WORDS.test(heard) || LB_WORDS.test(heard) || INV_WORDS.test(heard) || RF_WORDS.test(heard) || CO_WORDS.test(heard) || ST_WORDS.test(heard)))) lmTaken = true; else if (!pendingFile && aeraAppFor(heard)) appTaken = true; else if (!pendingFile && OF && OF.plan && OF.savedAs && SUBMIT_WORDS.test(heard)) subTaken = true; else if (!pendingFile && previewWanted(heard)) prevTaken = true; else if (!pendingFile && (MAC_WORDS.test(heard) || macOn())) macTaken = true; }
+      if (ev.t === 'heard') { heard = ev.heard; addMsg('me', ev.heard); if (NOVA_EMBED && ((!pendingFile && (CON_WORDS.test(ev.heard) || (CON_PENDING && (CON_YES.test(ev.heard) || CON_NO.test(ev.heard))))) || conPhotoWanted(ev.heard))) { conTaken = true; setTimeout(() => conAsk(ev.heard, true), 0); } else if (!pendingFile && (RFQ && RFQ.need) || (COQ && COQ.need) || ((LMQ || INVQ || STQ) ? (OF_YES.test(heard) || OF_NO.test(heard)) : (gymWanted(heard) || (GYM && (CON_YES.test(heard) || CON_NO.test(heard) || gymEditOf(heard))) || LM_WORDS.test(heard) || LB_WORDS.test(heard) || INV_WORDS.test(heard) || RF_WORDS.test(heard) || CO_WORDS.test(heard) || ST_WORDS.test(heard)))) lmTaken = true; else if (!pendingFile && aeraAppFor(heard)) appTaken = true; else if (!pendingFile && OF && OF.plan && OF.savedAs && SUBMIT_WORDS.test(heard)) subTaken = true; else if (!pendingFile && previewWanted(heard)) prevTaken = true; else if (!pendingFile && (MAC_WORDS.test(heard) || macOn())) macTaken = true; }
       else if (macTaken || conTaken || prevTaken || subTaken || appTaken || lmTaken) { /* the Mac Helper / the preview answers this one */ }
       else if (ev.t === 'say') {
         if (said && (said.trim().endsWith(ev.text.trim()) || /^(okay|ok|got it|alright|好的|收到|baik)[^.!?。！？]{0,14}[.!。！]?$/i.test(ev.text.trim()))) return;  // one acknowledgement is enough
@@ -1585,16 +1585,16 @@ async function stStart(t, shown) { if (t && !shown) meSay(t);
 // 3rd Dec 2026 ( Peter ) : Gym Fridge orders ( "order for TNT Fitness Pro Malacca, same as last time" ). Gyms are not customers, so the
 // New Order form could not find them. A Gym Order card opens with the gym's last order filled in : change meals, date or time, then
 // Place Order ( or say "confirm" ). Placed as Peter in the Kitchen ( it goes straight to Prepping, like a gym's own order ).
-const GYM_NAME = /(gym|fridge|冰箱|健身|TNT|T ?& ?T|Riot|Grey ?Cloud|马六甲|馬六甲|马拉[哥加歌]|Malacca|Melaka)/i, GYM_DO = /(order|restock|补货|补|订|下单|place)/i;
+const GYM_NAME = /(gym|fridge|冰箱|健身|TNT|T ?& ?T|Riot|Grey ?Cloud|马六甲|馬六甲|马拉[哥加歌]|Malacca|Melaka)/i, GYM_DO = /(下单|放(一个|个)?\s*order|帮我\s*order|order\s*给|submit|place|restock|top ?up|补货|补餐|订餐)/i, GYM_ASK = /(多少|几个|几单|看一看|看看|看一下|查|how many|check|list|status)/i;
 // Speech-to-text often mangles gym names ( "TNT 马六甲" heard as "吉点机马拉哥" ) and Boss may split it over two sentences, so remember the
 // last gym he talked about for 5 minutes : "跟回上一个 order" then means that gym.
 const GYM_SAME = /(上一个|上一次|上次|跟回|一样|same|last|previous|repeat)/i;
 let GYM_SEEN = { t: '', at: 0 };
 function gymNote(t) { if (GYM_NAME.test(t || '')) GYM_SEEN = { t: String(t), at: Date.now() }; }
 function gymRecent() { return Date.now() - GYM_SEEN.at < 5 * 60e3 ? GYM_SEEN.t : ''; }
-const GYM_TOOL_LIVE = { type: 'function', name: 'gym_order', description: 'Open the Gym Fridge order card. Gym partners ( TNT Fitness Pro, TNT Fitness Pro ( Malacca ) a.k.a. TNT 马六甲, Riot Fitness, The Grey Cloud Fitness Studio ) are NOT customers: never search customers or use order_form for them. Use this whenever Boss wants to order, restock or top up meals for a gym or its fridge, including "same as last order". The card fills in the gym\'s last order; Boss checks it and taps Place Order or says confirm. Speech may garble the gym name: if he said Malacca / Melaka / 马六甲 or something like it, pass "TNT Fitness Pro Malacca".', parameters: { type: 'object', properties: { gym: { type: 'string', description: 'Gym name as best understood' }, when: { type: 'string', description: 'Delivery day if he said one, e.g. tomorrow, 后天, 5th Dec' } }, required: ['gym'] } };
+const GYM_TOOL_LIVE = { type: 'function', name: 'gym_order', description: 'Open the Gym Fridge order card. Gym partners ( TNT Fitness Pro, TNT Fitness Pro ( Malacca ) a.k.a. TNT 马六甲, Riot Fitness, The Grey Cloud Fitness Studio ) are NOT customers: never search customers or use order_form for them. Use this whenever Boss wants to order, restock or top up meals for a gym or its fridge, including "same as last order". While the card is open, call it again with when / time to change the delivery day or time on the card. Never place it yourself: only Boss\'s tap or his clear "confirm" places it. The card fills in the gym\'s last order; Boss checks it and taps Place Order or says confirm. Speech may garble the gym name: if he said Malacca / Melaka / 马六甲 or something like it, pass "TNT Fitness Pro Malacca".', parameters: { type: 'object', properties: { gym: { type: 'string', description: 'Gym name as best understood' }, when: { type: 'string', description: 'Delivery day if he said one, e.g. tomorrow, 后天, 5th Dec' }, time: { type: 'string', description: 'Delivery time slot if he said one, as HH:MM-HH:MM, e.g. 09:00-11:00' } }, required: ['gym'] } };
 let GYM = null;
-function gymWanted(t) { return GYM_DO.test(t) && (GYM_NAME.test(t) || (GYM_SAME.test(t) && !!gymRecent())); }
+function gymWanted(t) { return GYM_DO.test(t) && !GYM_ASK.test(t) && (GYM_NAME.test(t) || (GYM_SAME.test(t) && !!gymRecent())); }
 function gymDate(t) { t = String(t || ''); const d = (n) => klDay(n);
   if (/后天|day after tomorrow|lusa/i.test(t)) return d(2); if (/明天|tomorrow|esok/i.test(t)) return d(1); if (/今天|today|hari ini/i.test(t)) return d(0);
   const m = t.match(/(\d{1,2})\s*(st|nd|rd|th)?\s*(dec|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov)/i) || t.match(/(\d{1,2})\s*(号|日)/);
@@ -1651,9 +1651,24 @@ async function gymPlace() {
   const line = '✅ Gym order placed, Boss: ' + j.order_no + ' · ' + j.gym + ' · ' + j.boxes + ' meals · ' + klFmt(j.date + 'T12:00:00', { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + j.slot + '. It’s in the Kitchen now.';
   addMsg('nova', line); saveOne('assistant', line); try { speak('Done Boss. ' + j.boxes + ' meals for ' + j.gym + ' are in the Kitchen.'); } catch {}
 }
+function gymYes(t) { return CON_YES.test(t) && !CON_NO.test(t) && !/(不|没|沒|错|錯|wrong|not|还是|還是|但|可是|why|为什么|為什麼)/i.test(t) && !gymEditOf(t); }
+// 3rd Dec 2026 : "换去五号 / 早上九点到十一点 / 明天" while the card is open changes the card ( never places it )
+function gymEditOf(t) { t = String(t || '').replace(/([一二两三四五六七八九十]{1,3})\s*(号|號)/g, (x, n) => { const d = { '一':1,'二':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9 }; let v = 0;
+    if (n.includes('十')) { const [a, b] = n.split('十'); v = (a ? d[a] : 1) * 10 + (b ? d[b] : 0); } else v = d[n] || 0; return v ? v + '号' : x; }); const e = {};
+  if (/(\d{1,2})\s*(号|號|日)|(\d{1,2})\s*(st|nd|rd|th)?\s*(dec|jan)|明天|后天|後天|tomorrow|today|今天/i.test(t)) e.date = gymDate(t);
+  const cn = { '一':1,'二':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10,'十一':11,'十二':12 };
+  const num = (x) => /^\d+$/.test(x) ? +x : cn[x];
+  const all = [...t.matchAll(/(\d{1,2}|十[一二]?|[一二两三四五六七八九])\s*(点|點|:00|am|pm)?\s*(到|至|-|to)\s*(\d{1,2}|十[一二]?|[一二两三四五六七八九])\s*(点|點|:00|am|pm)?/gi)], m = all[all.length - 1]; // the last time he said wins
+  if (m) { let a = num(m[1]), b = num(m[4]); if (a && b) { if (/下午|pm|晚/i.test(t.slice(m.index - 4)) || a < 7) { if (a < 12) a += 12; if (b < 12) b += 12; } e.slot = String(a).padStart(2, '0') + ':00-' + String(b).padStart(2, '0') + ':00'; } }
+  else if (/早上|早|morning|上午/i.test(t)) e.slot = '09:00-11:00'; else if (/中午|noon|lunch/i.test(t)) e.slot = '11:00-13:00'; else if (/下午|afternoon/i.test(t)) e.slot = '15:00-17:00';
+  return (e.date || e.slot) ? e : null; }
+function gymEdit(e, shown, t) { if (!shown && t) meSay(t); if (e.date) GYM.date = e.date; if (e.slot) GYM.slot = e.slot; gymCard();
+  const say = 'Changed, Boss: ' + klFmt(GYM.date + 'T12:00:00', { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + GYM.slot + '. Tap Place Order or say confirm.';
+  novaSay(say); try { speak(say); } catch {} }
 function lmTry(t, shown) {
-  const gymHit = gymWanted(t); gymNote(t);
-  if (GYM && CON_YES.test(t) && !CON_NO.test(t)) { if (!shown) meSay(t); gymPlace(); return true; }
+  if (GYM && GYM.gid && gymEditOf(t)) { gymEdit(gymEditOf(t), shown, t); return true; }
+  const gymHit = !GYM && gymWanted(t); gymNote(t);
+  if (GYM && gymYes(t)) { if (!shown) meSay(t); gymPlace(); return true; }
   if (GYM && CON_NO.test(t) && !CON_YES.test(t)) { if (!shown) meSay(t); document.getElementById('gymCard')?.remove(); GYM = null; novaSay('OK Boss, no gym order.'); return true; }
   if (gymHit) { gymStart(t, shown); return true; }
   if (STQ && OF_YES.test(t)) { if (!shown) meSay(t); stSave(); return true; }
@@ -1731,7 +1746,7 @@ async function onLive(me, ev) {
       if (t) { const lg = bossLang(t); if (lg && lg !== me.lang) { me.lang = lg; liveSend(me, { type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: 'NOVA APP NOTE: ' + LANG_NOTE[lg] }] } }); } }
       if (me.hold) { const b = me.bubbles[ev.item_id]; if (b) b.remove(); if (t) liveLocal(me, t); break; }
       gymNote(t);
-      if (t && !pendingFile && (RFQ && RFQ.need) || (COQ && COQ.need) || ((LMQ || INVQ || STQ) ? (OF_YES.test(t) || OF_NO.test(t)) : (gymWanted(t) || (GYM && (CON_YES.test(t) || CON_NO.test(t))) || LM_WORDS.test(t) || LB_WORDS.test(t) || INV_WORDS.test(t) || RF_WORDS.test(t) || CO_WORDS.test(t) || ST_WORDS.test(t)))) { liveSend(me, { type: 'response.cancel' }); const b = me.bubbles[ev.item_id]; if (b) b.remove(); if (lmTry(t)) break; }
+      if (t && !pendingFile && (RFQ && RFQ.need) || (COQ && COQ.need) || ((LMQ || INVQ || STQ) ? (OF_YES.test(t) || OF_NO.test(t)) : (gymWanted(t) || (GYM && (CON_YES.test(t) || CON_NO.test(t) || gymEditOf(t))) || LM_WORDS.test(t) || LB_WORDS.test(t) || INV_WORDS.test(t) || RF_WORDS.test(t) || CO_WORDS.test(t) || ST_WORDS.test(t)))) { liveSend(me, { type: 'response.cancel' }); const b = me.bubbles[ev.item_id]; if (b) b.remove(); if (lmTry(t)) break; }
       if (t && !pendingFile && aeraAppFor(t)) { liveSend(me, { type: 'response.cancel' }); const b = me.bubbles[ev.item_id]; if (b) b.remove(); openAeraApp(t); break; }
       if (t && !pendingFile && OF && OF.plan && OF.savedAs && SUBMIT_WORDS.test(t)) { liveSend(me, { type: 'response.cancel' }); const b = me.bubbles[ev.item_id]; if (b) b.remove(); if (reopenedSubmit(t)) break; }
       if (t && !pendingFile && previewWanted(t)) { liveSend(me, { type: 'response.cancel' }); const b = me.bubbles[ev.item_id]; if (b) b.remove(); previewShow(t); break; }
@@ -1774,6 +1789,8 @@ async function onLive(me, ev) {
 // The live voice's tools. Actions never run unless Boss himself said "confirm" (or taps Confirm).
 async function liveTool(me, name, args) {
   if (name === 'gym_order' || (name === 'prepare_action' && args && args.type === 'order_form' && GYM_NAME.test(JSON.stringify(args)))) {
+    if (name === 'gym_order' && GYM && GYM.gid) { const e = gymEditOf(String(args.when || '') + ' ' + String(args.time || '')) || {}; if (/^\d{2}:\d{2}-\d{2}:\d{2}$/.test(String(args.time || ''))) e.slot = args.time; if (e.date) GYM.date = e.date; if (e.slot) GYM.slot = e.slot; gymCard();
+      return { ok: true, note: 'Card now shows ' + GYM.date + ' ' + GYM.slot + '. Say that in one short sentence and ask him to tap Place Order or say confirm.' }; }
     const g = name === 'gym_order' ? String(args.gym || '') + ' ' + String(args.when || '') : JSON.stringify(args);
     gymStart('order ' + g, true, true); return { ok: true, note: 'The Gym Fridge order card is open with the gym\'s last order. Say one short sentence: check the card, then tap Place Order or say confirm. Do not ask for customer details.' }; }
   if (name === 'prepare_action') {
