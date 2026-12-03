@@ -422,7 +422,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261203-1215a';
+const NOVA_BUILD = 'b20261203-1230a';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -884,7 +884,7 @@ async function runBrain(body, typed) {
       if (ev.t !== 'say') dbg('brain ' + ev.t + (ev.error ? ' ' + ev.error : ''));
       if (fake) return; // 30th Nov 2026 : the transcriber repeated its own hint : nothing Nova says or does for it is shown, spoken or saved
       if (ev.t === 'heard' && fakeHeard(ev.heard)) { fake = true; dbg('dropped fake heard'); return; }
-      if (ev.t === 'heard') { heard = ev.heard; addMsg('me', ev.heard); if (NOVA_EMBED && !pendingFile && (CON_WORDS.test(ev.heard) || (CON_PENDING && (CON_YES.test(ev.heard) || CON_NO.test(ev.heard))))) conTaken = true; else if (!pendingFile && (RFQ && RFQ.need) || (COQ && COQ.need) || ((LMQ || INVQ || STQ) ? (OF_YES.test(heard) || OF_NO.test(heard)) : (LM_WORDS.test(heard) || LB_WORDS.test(heard) || INV_WORDS.test(heard) || RF_WORDS.test(heard) || CO_WORDS.test(heard) || ST_WORDS.test(heard)))) lmTaken = true; else if (!pendingFile && aeraAppFor(heard)) appTaken = true; else if (!pendingFile && OF && OF.plan && OF.savedAs && SUBMIT_WORDS.test(heard)) subTaken = true; else if (!pendingFile && previewWanted(heard)) prevTaken = true; else if (!pendingFile && (MAC_WORDS.test(heard) || macOn())) macTaken = true; }
+      if (ev.t === 'heard') { heard = ev.heard; addMsg('me', ev.heard); if (NOVA_EMBED && ((!pendingFile && (CON_WORDS.test(ev.heard) || (CON_PENDING && (CON_YES.test(ev.heard) || CON_NO.test(ev.heard))))) || conPhotoWanted(ev.heard))) conTaken = true; else if (!pendingFile && (RFQ && RFQ.need) || (COQ && COQ.need) || ((LMQ || INVQ || STQ) ? (OF_YES.test(heard) || OF_NO.test(heard)) : (LM_WORDS.test(heard) || LB_WORDS.test(heard) || INV_WORDS.test(heard) || RF_WORDS.test(heard) || CO_WORDS.test(heard) || ST_WORDS.test(heard)))) lmTaken = true; else if (!pendingFile && aeraAppFor(heard)) appTaken = true; else if (!pendingFile && OF && OF.plan && OF.savedAs && SUBMIT_WORDS.test(heard)) subTaken = true; else if (!pendingFile && previewWanted(heard)) prevTaken = true; else if (!pendingFile && (MAC_WORDS.test(heard) || macOn())) macTaken = true; }
       else if (macTaken || conTaken || prevTaken || subTaken || appTaken || lmTaken) { /* the Mac Helper / the preview answers this one */ }
       else if (ev.t === 'say') {
         if (said && (said.trim().endsWith(ev.text.trim()) || /^(okay|ok|got it|alright|好的|收到|baik)[^.!?。！？]{0,14}[.!。！]?$/i.test(ev.text.trim()))) return;  // one acknowledgement is enough
@@ -1184,6 +1184,7 @@ setInterval(() => macFilesCheck().catch(() => {}), 4000);
 function liveNote(text) { const me = live; if (!me || !me.dc || me.dc.readyState !== 'open') return;
   liveSend(me, { type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: 'NOVA APP NOTE: ' + text + ' Never tell Boss you did not get a file; the app has it. If he asks, say yes, you have it, and carry on.' }] } }); }
 function liveLocal(me, t) {
+  if (conPhotoWanted(t)) { conAsk(t, true); return; }
   if (pendingFile) { fileAnswer(t); return; }
   if (lmTry(t)) return;
   if (openAeraApp(t)) return;
@@ -1551,7 +1552,7 @@ function tell(text) {
   if (!text) return;
   if (lmTry(text)) return;
   if (openAeraApp(text)) return;
-  if (NOVA_EMBED && !pendingFile && (CON_WORDS.test(text) || (CON_PENDING && (CON_YES.test(text) || CON_NO.test(text)))) && !(live && live.dc && live.dc.readyState === 'open')) { conAsk(text); return; }
+  if (NOVA_EMBED && ((!pendingFile && (CON_WORDS.test(text) || (CON_PENDING && (CON_YES.test(text) || CON_NO.test(text))))) || conPhotoWanted(text)) && !(live && live.dc && live.dc.readyState === 'open')) { conAsk(text); return; }
   if (reopenedSubmit(text)) return;
   if (previewWanted(text) && previewShow(text)) return;
   if (OF && OF.localQ && ofLocalAnswer(text)) return;
@@ -3449,7 +3450,18 @@ let CON_HIST = [], CON_PENDING = null;
 // a Console change is saved only when Boss himself says "confirm" ( or taps Confirm on the Console ) : nothing looser than that
 const CON_YES = /\b(confirm|confirmed)\b|确认|確認|\bsahkan\b/i, CON_NO = /\b(cancel|no|don'?t|stop)\b|取消|不要|算了|\b(batal|jangan)\b/i;
 function conNote(out) { if (out && out.pending && out.token) CON_PENDING = { token: out.token, summary: out.summary, at: Date.now() }; return out; }
+// Delivery app : a photo Boss attached ( 📎 ) goes along when Nova prepares it as an order's Delivered Photo
+const CON_PHOTO = /deliver|proof|photo|picture|pic\b|照片|图片|送到|送达|gambar|foto/i;
+function conPhotoWanted(t) { return NOVA_EMBED && pendingFile && /^image\//.test(pendingFile.mime || '') && CON_PHOTO.test(String(t || '')); }
 function consoleCmd(kind, args) {
+  if (kind === 'prepare_proof') {
+    if (!pendingFile || !/^image\//.test(pendingFile.mime || '')) return Promise.resolve({ ok: false, error: 'No photo attached. Ask Boss to tap 📎 and attach the delivered photo first.' });
+    args = { ...(args || {}), image: 'data:' + pendingFile.mime + ';base64,' + pendingFile.b64 };
+    const keep = pendingFile; return consoleCmd2(kind, args).then((r) => { if (r && r.ok && pendingFile === keep) { pendingFile = null; try { $('fileChip').hidden = true; } catch {} } return r; });
+  }
+  return consoleCmd2(kind, args);
+}
+function consoleCmd2(kind, args) {
   return new Promise((res) => {
     if (window.parent === window) { res({ ok: false, error: 'Nova is not inside the Console' }); return; }
     const id = 'c' + Date.now() + Math.random().toString(36).slice(2, 6);
@@ -3470,7 +3482,7 @@ async function conAsk(text, shown) {
     return;
   }
   setState('thinking', 'Working in the Console…');
-  CON_HIST.push({ role: 'user', content: text }); CON_HIST = CON_HIST.slice(-16);
+  CON_HIST.push({ role: 'user', content: text + (pendingFile && /^image\//.test(pendingFile.mime || '') ? ' [Boss has attached a photo: ' + (pendingFile.name || 'photo') + ']' : '') }); CON_HIST = CON_HIST.slice(-16);
   let msgs = CON_HIST.slice(), say = '';
   try {
     const { data: { session } } = await sb.auth.getSession();
@@ -3491,8 +3503,8 @@ async function conAsk(text, shown) {
   setState(null, 'Tap the mic to talk'); addMsg('nova', say); history.push({ role: 'user', content: text }, { role: 'assistant', content: say }); saveOne('user', text); saveOne('assistant', say);
   try { speak(say); } catch {}
 }
-const CONSOLE_TOOL_LIVE = { type: 'function', name: 'console', description: 'Work in Boss\'s AERA Kitchen Console that is open on his screen right now: list_pages, go_page ( page name, add YYYY-MM-DD for Kitchen Docket / Packing / Prep Progress ), find_order ( name, order number, phone, date or status ), open_order ( order_id ), read_screen. Order changes are only PREPARED and wait for his confirm: prepare_status ( order_id, status: new, awaiting_pay, paid, payfail, in_kitchen, packed, out, delivered, cancelled ), prepare_delivery ( order_id, and any of date YYYY-MM-DD, slot e.g. 11:00-13:00, address, type delivery or pickup ), prepare_notes ( order_id, notes, mode append or replace ), and on a page with tick boxes ( Kitchen Docket, Cook & Pack / Packing, Prep Progress ): list_ticks then prepare_ticks ( items: the numbers i from list_ticks, or match: words of the items, tick: true to tick or false to untick ), and forms ( Operating Expenses, Expenses FOOD, supplier Invoices, Mark Paid, Stock Count, Wastage ): read_form, press_button ( only buttons marked opens_only ), then prepare_form ( fields: [{ f, value }] from read_form, press: the save button, title, done ). Never guess amounts, suppliers or dates he did not say. Never remove or delete anything. After preparing, read the change back in one sentence and ask "Confirm?". Only when Boss himself says "confirm" call action confirm. If he says cancel, call action cancel.',
-  parameters: { type: 'object', properties: { action: { type: 'string', enum: ['list_pages', 'go_page', 'find_order', 'open_order', 'read_screen', 'prepare_status', 'prepare_delivery', 'prepare_notes', 'list_ticks', 'prepare_ticks', 'read_form', 'press_button', 'prepare_form', 'confirm', 'cancel'] }, fields: { type: 'array', items: { type: 'object', properties: { f: { type: 'integer' }, value: { type: 'string' } } } }, press: { type: 'string' }, b: { type: 'integer' }, text: { type: 'string' }, title: { type: 'string' }, done: { type: 'string' }, items: { type: 'array', items: { type: 'integer' } }, match: { type: 'string' }, tick: { type: 'boolean' }, page: { type: 'string' }, query: { type: 'string' }, order_id: { type: 'string' }, status: { type: 'string' }, date: { type: 'string' }, slot: { type: 'string' }, address: { type: 'string' }, type: { type: 'string' }, notes: { type: 'string' }, mode: { type: 'string' } }, required: ['action'] } };
+const CONSOLE_TOOL_LIVE = { type: 'function', name: 'console', description: 'Work in Boss\'s AERA Kitchen Console that is open on his screen right now: list_pages, go_page ( page name, add YYYY-MM-DD for Kitchen Docket / Packing / Prep Progress ), find_order ( name, order number, phone, date or status ), open_order ( order_id ), read_screen. Order changes are only PREPARED and wait for his confirm: prepare_status ( order_id, status: new, awaiting_pay, paid, payfail, in_kitchen, packed, out, delivered, cancelled ), prepare_delivery ( order_id, and any of date YYYY-MM-DD, slot e.g. 11:00-13:00, address, type delivery or pickup ), prepare_notes ( order_id, notes, mode append or replace ), and on a page with tick boxes ( Kitchen Docket, Cook & Pack / Packing, Prep Progress ): list_ticks then prepare_ticks ( items: the numbers i from list_ticks, or match: words of the items, tick: true to tick or false to untick ), and forms ( Operating Expenses, Expenses FOOD, supplier Invoices, Mark Paid, Stock Count, Wastage ): read_form, press_button ( only buttons marked opens_only ), then prepare_form ( fields: [{ f, value }] from read_form, press: the save button, title, done ). Never guess amounts, suppliers or dates he did not say. Never remove or delete anything. prepare_proof ( order_id ) files the photo he attached as that order\'s Delivered Photo ( marks it Delivered, the customer is told ). After preparing, read the change back in one sentence and ask "Confirm?". Only when Boss himself says "confirm" call action confirm. If he says cancel, call action cancel.',
+  parameters: { type: 'object', properties: { action: { type: 'string', enum: ['list_pages', 'go_page', 'find_order', 'open_order', 'read_screen', 'prepare_status', 'prepare_delivery', 'prepare_notes', 'list_ticks', 'prepare_ticks', 'read_form', 'press_button', 'prepare_form', 'prepare_proof', 'confirm', 'cancel'] }, fields: { type: 'array', items: { type: 'object', properties: { f: { type: 'integer' }, value: { type: 'string' } } } }, press: { type: 'string' }, b: { type: 'integer' }, text: { type: 'string' }, title: { type: 'string' }, done: { type: 'string' }, items: { type: 'array', items: { type: 'integer' } }, match: { type: 'string' }, tick: { type: 'boolean' }, page: { type: 'string' }, query: { type: 'string' }, order_id: { type: 'string' }, status: { type: 'string' }, date: { type: 'string' }, slot: { type: 'string' }, address: { type: 'string' }, type: { type: 'string' }, notes: { type: 'string' }, mode: { type: 'string' } }, required: ['action'] } };
 // 3rd Dec 2026 ( Peter ) : Talk mode inside the AERA backend apps ( the NOVA orb opens Nova here with ?embed=voice ).
 // Only the talk screen shows ( orb, what was said, the mic ). It starts listening by itself, and the AERA app can say
 // "talk" ( orb tapped again ) or "stop" ( panel closed : the mic and any live call are switched off, nothing keeps listening ).
@@ -3500,7 +3512,7 @@ const NOVA_EMBED = new URLSearchParams(location.search).get('embed') === 'voice'
 if (NOVA_EMBED) {
   document.documentElement.classList.add('embed');
   const st = document.createElement('style');
-  st.textContent = '.embed .top,.embed #greet,.embed #date,.embed #viewBtn,.embed .hchips,.embed #dash,.embed #lockBanner,.embed #refreshBtn,.embed #clipBtn{display:none!important}'
+  st.textContent = '.embed .top,.embed #greet,.embed #date,.embed #viewBtn,.embed .hchips,.embed #dash,.embed #lockBanner,.embed #refreshBtn{display:none!important}'
     + '.embed .app{padding-top:4px}.embed #main{gap:8px!important}.embed .orb-wrap{transform:scale(.72);margin:-18px 0 -24px}';
   document.head.appendChild(st);
   const AERA_ORIGINS = ['https://aeramealprep.net', 'https://www.aeramealprep.net'];
