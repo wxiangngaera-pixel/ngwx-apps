@@ -473,7 +473,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261203-1510';
+const NOVA_BUILD = 'b20261204-1240';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -3853,9 +3853,11 @@ async function openChats(line) {
   chLoad();
 }
 window.openChats = openChats;
-async function chLoad() {
+async function chLoad(quiet) {
   const L = document.getElementById('chList'); if (!L) return;
-  let j; try { j = await novaLink({ name: 'wa_list', line: CH.line, q: CH.q }); } catch (e) { L.innerHTML = '<div class="chmuted">Could not load: ' + chEsc(e.message || e) + '</div>'; return; }
+  let j; try { j = await novaLink({ name: 'wa_list', line: CH.line, q: CH.q }); } catch (e) { if (quiet) return; L.innerHTML = '<div class="chmuted">Could not load: ' + chEsc(e.message || e) + '</div>'; return; }
+  // 4th Dec 2026 : the live refresh only redraws when something changed
+  const sig = JSON.stringify([CH.line, CH.q, (j.chats || []).map((c) => [c.phone, c.at, c.last, c.name])]); if (quiet && sig === chLoad.sig) return; chLoad.sig = sig;
   const rows = (j.chats || []).map((c) => '<button type="button" class="chrow" data-p="' + chEsc(c.phone) + '" data-n="' + chEsc(c.name) + '"><span class="chav">' + chEsc((c.name || '#').trim().charAt(0).toUpperCase()) + '</span>' +
     '<span class="chmid"><b>' + chEsc(c.name || c.phone) + '</b><small>' + (c.from_me ? 'You: ' : '') + chEsc(c.last || '') + '</small></span><span class="chtime">' + chEsc(chWhen(c.at)) + '</span></button>').join('');
   const ppl = (j.people || []).filter((p) => !(j.chats || []).some((c) => String(c.phone).replace(/\D/g, '').slice(-9) === String(p.phone).replace(/\D/g, '').slice(-9)));
@@ -3903,9 +3905,11 @@ async function openThread(phone, name) {
   };
   chThread();
 }
-async function chThread() {
+async function chThread(quiet) {
   const M = document.getElementById('chMsgs'); if (!M) return;
-  let j; try { j = await novaLink({ name: 'wa_thread', line: CH.line, phone: CH.phone, limit: 80 }); } catch (e) { M.innerHTML = '<div class="chmuted">Could not load: ' + chEsc(e.message || e) + '</div>'; return; }
+  let j; try { j = await novaLink({ name: 'wa_thread', line: CH.line, phone: CH.phone, limit: 80 }); } catch (e) { if (quiet) return; M.innerHTML = '<div class="chmuted">Could not load: ' + chEsc(e.message || e) + '</div>'; return; }
+  const sig = JSON.stringify([CH.line, CH.phone, (j.messages || []).map((m) => [m.id, m.text, m.read])]); if (quiet && sig === chThread.sig) return; chThread.sig = sig;
+  const atEnd = M.scrollHeight - M.scrollTop - M.clientHeight < 80, keep = M.scrollTop; // a refresh keeps his place unless he was at the newest message
   M.innerHTML = ''; if (!(j.messages || []).length) { M.innerHTML = '<div class="chmuted">No messages with this number on ' + CH_LINES[CH.line] + ' yet.</div>'; return; }
   let day = '';
   for (const m of j.messages) {
@@ -3919,8 +3923,15 @@ async function chThread() {
     const tm = document.createElement('time'); tm.textContent = chWhen(m.at) + (m.me ? (m.nova ? ' · Nova' : ' · You') : ''); b.appendChild(tm);
     M.appendChild(b);
   }
-  M.scrollTop = M.scrollHeight;
+  M.scrollTop = (!quiet || atEnd) ? M.scrollHeight : keep;
 }
+// 4th Dec 2026 ( Peter ) : live WhatsApp. While the WhatsApp screen is open, the chat list or the open chat refreshes every 3 seconds.
+let chBusy = false;
+setInterval(async () => {
+  const o = document.getElementById('chatsSheet'); if (!o || o.hidden || document.hidden || chBusy) return;
+  chBusy = true;
+  try { if (document.getElementById('chMsgs')) await chThread(true); else if (document.getElementById('chList')) await chLoad(true); } catch { /* next tick */ } finally { chBusy = false; }
+}, 3000);
 // 3rd Dec 2026 ( Peter ) : Talk mode inside the AERA backend apps ( the NOVA orb opens Nova here with ?embed=voice ).
 // Only the talk screen shows ( orb, what was said, the mic ). It starts listening by itself, and the AERA app can say
 // "talk" ( orb tapped again ) or "stop" ( panel closed : the mic and any live call are switched off, nothing keeps listening ).
