@@ -294,6 +294,11 @@
   .chtitle{flex:1;min-width:0;display:flex;flex-direction:column}.chtitle small{color:var(--muted);font-size:12px}
   .chtabs{display:flex;gap:6px;margin-bottom:10px}.chtabs button{flex:1;min-height:38px;border-radius:10px;border:1px solid var(--line);background:rgba(15,22,38,.6);color:var(--muted);font:inherit;font-size:12.5px;cursor:pointer}
   .chtabs button.on{border-color:var(--orange);color:var(--orange);box-shadow:0 0 10px rgba(243,112,33,.35);background:rgba(243,112,33,.1)}
+  .chbadge{display:inline-block;min-width:18px;padding:1px 6px;margin-left:5px;border-radius:9px;background:#F37021;color:#fff;font-size:11px;font-weight:700}
+  .chneed{font-size:11px;font-weight:700;color:#fff;background:#F37021;border-radius:9px;padding:2px 7px;margin-top:3px;display:inline-block}
+  .chwho{font-size:11.5px;font-weight:700;color:#3DBE29;margin-bottom:2px}
+  .chnote{font-size:12px;color:#ffc9a6;margin-top:5px;border-top:1px dashed rgba(243,112,33,.45);padding-top:4px}
+  .chdraft{background:rgba(243,112,33,.12);border:1px solid #F37021;color:#F37021;border-radius:10px;min-height:32px;font:inherit;font-size:12.5px;cursor:pointer;width:100%;margin-bottom:6px}
   .chtabs.sm{margin-bottom:6px}.chtabs.sm button{min-height:30px;font-size:11.5px}
   .chsearch{display:flex;gap:8px;margin-bottom:10px}.chsearch input{flex:1;min-width:0;min-height:44px;border-radius:12px;border:1px solid rgba(163,91,214,.45);background:rgba(15,22,38,.7);color:var(--text);padding:0 14px;font:inherit;font-size:15px;box-shadow:inset 0 0 12px rgba(107,31,153,.25)}
   .chsearch button{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--green);background:rgba(61,190,41,.1);color:var(--green);font:inherit;font-weight:600;cursor:pointer;box-shadow:0 0 10px rgba(61,190,41,.3)}
@@ -473,7 +478,7 @@ const SUPABASE_URL = 'https://cnopuhvwtjoqfytxeynn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hM5JZcyeRKMx3g4tfpoXzA_-82aXHin';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Auto-update: the iPhone home-screen app keeps an old copy. On open/return, check for a newer build and reload.
-const NOVA_BUILD = 'b20261204-1240';
+const NOVA_BUILD = 'b20261204-1530';
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
@@ -3830,6 +3835,9 @@ const CONSOLE_TOOL_LIVE = { type: 'function', name: 'console', description: 'Wor
 // open a chat ( both sides, photos / videos / PDFs / voice notes ), and write a NEW message from either number. Sending is his own tap on Send.
 let CH = { line: 'own', q: '', phone: '', name: '' };
 const CH_LINES = { own: '💬 013-610 0205', hotline: '☎️ Hotline 016-663 0205' };
+// 4th Dec 2026 ( Peter ) : third tab, the AERA Hotline's group chats ( Nova flags orders / requests; sending is only his tap )
+const CH_TABS = { ...CH_LINES, groups: '☎️ Hotline Groups' };
+let GR = { jid: '', name: '', need: 0 };
 function chEsc(s) { return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function chWhen(iso) { const d = new Date(iso), now = new Date(); const same = d.toDateString() === now.toDateString();
   return same ? d.toLocaleTimeString('en-MY', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kuala_Lumpur' }) : klFmt(iso, { day: 'numeric', month: 'short' }); }
@@ -3843,17 +3851,74 @@ async function openChats(line) {
   if (line) CH.line = line; CH.phone = '';
   const o = chSheet();
   o.innerHTML = '<div class="chh"><b>💬 WhatsApp</b><button type="button" class="chx" aria-label="Close">✕</button></div>' +
-    '<div class="chtabs">' + Object.entries(CH_LINES).map(([k, v]) => '<button type="button" data-l="' + k + '" class="' + (CH.line === k ? 'on' : '') + '">' + v + '</button>').join('') + '</div>' +
-    '<div class="chsearch"><input id="chQ" type="search" placeholder="Search Chats, Names Or Numbers" value="' + chEsc(CH.q) + '" autocomplete="off"><button type="button" id="chNew">＋ New</button></div>' +
+    '<div class="chtabs">' + Object.entries(CH_TABS).map(([k, v]) => '<button type="button" data-l="' + k + '" class="' + (CH.line === k ? 'on' : '') + '">' + v + (k === 'groups' ? '<span id="grBadge" class="chbadge"' + (GR.need ? '' : ' hidden') + '>' + GR.need + '</span>' : '') + '</button>').join('') + '</div>' +
+    '<div class="chsearch"><input id="chQ" type="search" placeholder="' + (CH.line === 'groups' ? 'Search Hotline Groups' : 'Search Chats, Names Or Numbers') + '" value="' + chEsc(CH.q) + '" autocomplete="off">' + (CH.line === 'groups' ? '' : '<button type="button" id="chNew">＋ New</button>') + '</div>' +
     '<div id="chList" class="chlist"><div class="chmuted">Loading…</div></div>';
   o.querySelector('.chx').onclick = chClose;
   o.querySelectorAll('.chtabs button').forEach((b) => b.onclick = () => { CH.line = b.dataset.l; openChats(); });
   let t = null; const q = o.querySelector('#chQ'); q.oninput = () => { clearTimeout(t); t = setTimeout(() => { CH.q = q.value.trim(); chLoad(); }, 350); };
-  o.querySelector('#chNew').onclick = () => chNew();
+  const nb = o.querySelector('#chNew'); if (nb) nb.onclick = () => chNew();
   chLoad();
+  if (CH.line !== 'groups') grBadge();
+}
+async function grBadge() { try { const j = await novaLink({ name: 'wa_groups' }); GR.need = j.needs_you || 0; const b = document.getElementById('grBadge'); if (b) { b.textContent = GR.need; b.hidden = !GR.need; } } catch { /* badge only */ } }
+async function grLoad(quiet) {
+  const L = document.getElementById('chList'); if (!L) return;
+  let j; try { j = await novaLink({ name: 'wa_groups', q: CH.q }); } catch (e) { if (quiet) return; L.innerHTML = '<div class="chmuted">Could not load: ' + chEsc(e.message || e) + '</div>'; return; }
+  const sig = JSON.stringify(['g', CH.q, (j.groups || []).map((g) => [g.jid, g.needs_you, g.last && g.last.at, g.name])]); if (quiet && sig === chLoad.sig) return; chLoad.sig = sig;
+  GR.need = j.needs_you || 0; const bd = document.getElementById('grBadge'); if (bd) { bd.textContent = GR.need; bd.hidden = !GR.need; }
+  const rows = (j.groups || []).map((g) => '<button type="button" class="chrow" data-j="' + chEsc(g.jid) + '" data-n="' + chEsc(g.name) + '"><span class="chav">👥</span>' +
+    '<span class="chmid"><b>' + chEsc(g.name || 'Group') + '</b><small>' + (g.last ? chEsc(g.last.who) + ': ' + chEsc(g.last.text || '') : g.members + ' Members') + '</small>' + (g.needs_you ? '<span class="chneed">Needs You · ' + g.needs_you + '</span>' : '') + '</span>' +
+    '<span class="chtime">' + (g.last ? chEsc(chWhen(g.last.at)) : '') + '</span></button>').join('');
+  L.innerHTML = (rows || '<div class="chmuted">' + (CH.q ? 'No group matches “' + chEsc(CH.q) + '”.' : 'No groups on the Hotline yet.') + '</div>') + '<div class="chmuted small">' + chEsc(j.note || '') + '</div>';
+  L.querySelectorAll('.chrow').forEach((b) => b.onclick = () => openGroup(b.dataset.j, b.dataset.n));
+}
+async function openGroup(jid, name) {
+  GR.jid = jid; GR.name = name || 'Group'; chThread.sig = '';
+  const o = chSheet();
+  o.innerHTML = '<div class="chh"><button type="button" class="chback">‹</button><span class="chtitle"><b>👥 ' + chEsc(GR.name) + '</b><small>☎️ AERA Hotline 016-663 0205 · Group</small></span><button type="button" class="chx">✕</button></div>' +
+    '<div id="grMsgs" class="chmsgs"><div class="chmuted">Loading…</div></div>' +
+    '<div class="chcomp"><button type="button" id="grDraft" class="chdraft">✨ Draft Reply With Nova</button>' +
+    '<div class="chrowc"><textarea id="chText" rows="1" placeholder="Message ' + chEsc(GR.name) + '…"></textarea><button type="button" id="chGo">Send</button></div><div id="chSt" class="chmuted small">Sends from the Hotline into this group only when you tap Send.</div></div>';
+  o.querySelector('.chx').onclick = chClose; o.querySelector('.chback').onclick = () => openChats('groups');
+  const ta = o.querySelector('#chText'), st = o.querySelector('#chSt'); const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; }; ta.oninput = fit;
+  o.querySelector('#grDraft').onclick = async (ev) => {
+    const b = ev.currentTarget; b.disabled = true; b.textContent = '✨ Nova Is Writing…';
+    try { const d = await novaLink({ name: 'wa_group_draft', group_jid: jid }); ta.value = d.draft || ''; fit(); ta.focus(); st.textContent = 'Nova’s draft. Edit it, then tap Send. Nothing is sent yet.'; }
+    catch (e) { st.textContent = 'No draft: ' + (e.message || e); } b.disabled = false; b.textContent = '✨ Draft Reply With Nova';
+  };
+  o.querySelector('#chGo').onclick = async () => {
+    const text = ta.value.trim(); if (!text) return;
+    const btn = o.querySelector('#chGo'); btn.disabled = true; st.textContent = 'Sending from Hotline…';
+    try { await novaLink({ name: 'wa_group_send', group_jid: jid, text }); ta.value = ''; fit(); st.textContent = '✓ Sent to ' + GR.name; setTimeout(() => grThread(), 1500); }
+    catch (e) { st.textContent = 'Not sent: ' + (e.message || e); } btn.disabled = false;
+  };
+  await grThread();
+  novaLink({ name: 'wa_group_seen', group_jid: jid }).catch(() => {}); // opening the group = he has seen Nova's flags
+}
+async function grThread(quiet) {
+  const M = document.getElementById('grMsgs'); if (!M) return;
+  let j; try { j = await novaLink({ name: 'wa_group_thread', group_jid: GR.jid, limit: 80 }); } catch (e) { if (quiet) return; M.innerHTML = '<div class="chmuted">Could not load: ' + chEsc(e.message || e) + '</div>'; return; }
+  const sig = JSON.stringify([GR.jid, (j.messages || []).map((m) => [m.id, m.status, m.note])]); if (quiet && sig === chThread.sig) return; chThread.sig = sig;
+  const atEnd = M.scrollHeight - M.scrollTop - M.clientHeight < 80, keep = M.scrollTop;
+  M.innerHTML = ''; if (!(j.messages || []).length) { M.innerHTML = '<div class="chmuted">No messages kept for this group yet. New ones show here live.</div>'; return; }
+  let day = '';
+  for (const m of j.messages) {
+    const iso = m.at_iso || m.at, me = !!m.from_me || String(m.phone || '').replace(/\D/g, '') === '60166630205';
+    const dd = klFmt(iso, { weekday: 'short', day: 'numeric', month: 'short' }); if (dd !== day) { day = dd; const s = document.createElement('div'); s.className = 'chday'; s.textContent = dd; M.appendChild(s); }
+    const b = document.createElement('div'); b.className = 'chb ' + (me ? 'me' : 'them');
+    if (!me) { const w = document.createElement('div'); w.className = 'chwho'; w.textContent = m.who || m.phone || ''; b.appendChild(w); }
+    const t = String(m.text || '').trim(); if (t) { const p = document.createElement('div'); p.textContent = t; b.appendChild(p); }
+    if (m.media_url) { if (/^(audio|ptt|voice)$/.test(m.type)) b.appendChild(voiceBtn(m.media_url)); else { const x = document.createElement('div'); x.className = 'mbox'; x.appendChild(mediaEl(m.media_url, m.type === 'video' ? 'video' : /\.pdf/i.test(m.media_url) ? 'pdf' : 'image')); b.appendChild(x); } }
+    if (m.note && !me) { const n = document.createElement('div'); n.className = 'chnote'; n.textContent = (m.status === 'flagged' ? '🔶 Needs You · ' : '🔎 ') + m.note; b.appendChild(n); }
+    const tm = document.createElement('time'); tm.textContent = chWhen(iso) + (me ? ' · Hotline' : ''); b.appendChild(tm);
+    M.appendChild(b);
+  }
+  M.scrollTop = (!quiet || atEnd) ? M.scrollHeight : keep;
 }
 window.openChats = openChats;
 async function chLoad(quiet) {
+  if (CH.line === 'groups') return grLoad(quiet);
   const L = document.getElementById('chList'); if (!L) return;
   let j; try { j = await novaLink({ name: 'wa_list', line: CH.line, q: CH.q }); } catch (e) { if (quiet) return; L.innerHTML = '<div class="chmuted">Could not load: ' + chEsc(e.message || e) + '</div>'; return; }
   // 4th Dec 2026 : the live refresh only redraws when something changed
@@ -3866,6 +3931,7 @@ async function chLoad(quiet) {
   L.querySelectorAll('.chrow').forEach((b) => b.onclick = () => openThread(b.dataset.p, b.dataset.n));
 }
 function chNew() {
+  if (CH.line === 'groups') CH.line = 'hotline';
   const o = chSheet();
   o.innerHTML = '<div class="chh"><button type="button" class="chback">‹</button><b>New Message</b><button type="button" class="chx">✕</button></div>' +
     '<div class="chform"><label>To ( Phone Number )</label><input id="chTo" type="tel" placeholder="e.g. 012-345 6789" autocomplete="off">' +
@@ -3930,7 +3996,7 @@ let chBusy = false;
 setInterval(async () => {
   const o = document.getElementById('chatsSheet'); if (!o || o.hidden || document.hidden || chBusy) return;
   chBusy = true;
-  try { if (document.getElementById('chMsgs')) await chThread(true); else if (document.getElementById('chList')) await chLoad(true); } catch { /* next tick */ } finally { chBusy = false; }
+  try { if (document.getElementById('grMsgs')) await grThread(true); else if (document.getElementById('chMsgs')) await chThread(true); else if (document.getElementById('chList')) await chLoad(true); } catch { /* next tick */ } finally { chBusy = false; }
 }, 3000);
 // 3rd Dec 2026 ( Peter ) : Talk mode inside the AERA backend apps ( the NOVA orb opens Nova here with ?embed=voice ).
 // Only the talk screen shows ( orb, what was said, the mic ). It starts listening by itself, and the AERA app can say
